@@ -12,7 +12,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.List;
 
-public abstract class PluginFile {
+public class PluginFile {
     private final File sourceFile;
     private final String dataPrefix;
     public CatchTheBeacon instance = CatchTheBeacon.getInstance();
@@ -37,7 +37,7 @@ public abstract class PluginFile {
             try {
                 createFile();
             } catch (IOException ex) {
-                throw new Error(ex.getMessage());
+                throw new IllegalStateException("Couldn't create file '" + sourceFile.getName() + "'", ex);
             }
         }
         try {
@@ -103,8 +103,21 @@ public abstract class PluginFile {
         return data.getStringList(dataPrefix + key);
     }
 
-    public abstract void createFile() throws IOException;
+    /**
+     * creates the missing file (empty by default)
+     */
+    public void createFile() throws IOException {
+        File parent = sourceFile.getParentFile();
+        if (parent != null) parent.mkdirs();
+        if (!sourceFile.createNewFile()) {
+            throw new IOException("Couldn't create file '" + sourceFile.getName() + "'");
+        }
+    }
 
-    public abstract void update() throws IOException;
+    /**
+     * adds missing keys to the existing file (nothing by default)
+     */
+    public void update() throws IOException {
+    }
 
 }

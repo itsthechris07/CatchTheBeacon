@@ -482,4 +482,22 @@ class GameFlowTest extends GameTestBase {
         assertEquals(1, castleGames().size());
     }
 
+    @Test
+    void noProjectilesInTheLobby() {
+        assertTrue(launch(red).isCancelled(), "players can throw projectiles in the lobby");
+    }
+
+    @Test
+    void projectilesInTheGame() {
+        startGame();
+        assertFalse(launch(red).isCancelled());
+    }
+
+    private org.bukkit.event.entity.ProjectileLaunchEvent launch(PlayerMock shooter) {
+        var snowball = shooter.getWorld().spawn(shooter.getLocation(), org.bukkit.entity.Snowball.class);
+        snowball.setShooter(shooter);
+        var event = new org.bukkit.event.entity.ProjectileLaunchEvent(snowball);
+        server.getPluginManager().callEvent(event);
+        return event;
+    }
 }

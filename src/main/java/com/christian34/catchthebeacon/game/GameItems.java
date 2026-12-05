@@ -18,20 +18,19 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.LeatherArmorMeta;
 
 import java.io.File;
-import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
 public class GameItems {
     private static GameItems instance;
-    private final Config config;
+    private final PluginFile config;
     private final CatchTheBeacon plugin;
     private final Map<Integer, ItemStack> defaultItems;
 
     public GameItems(CatchTheBeacon plugin) {
         instance = this;
         this.plugin = plugin;
-        this.config = new Config();
+        this.config = new PluginFile(new File(FileManager.getPluginFolder(), "items.yml"), "inventory");
         this.defaultItems = new HashMap<>();
         ConfigurationSection section = this.config.getSection("");
         if (section == null || section.getKeys(false).isEmpty()) {
@@ -80,7 +79,7 @@ public class GameItems {
 
     public static void setDefaultItems(Inventory inventory) {
         ItemStack[] contents = inventory.getContents();
-        Config config = GameItems.getInstance().getConfig();
+        PluginFile config = GameItems.getInstance().getConfig();
         config.getData().set("inventory", "");
         config.save();
         for (int i = 0; i < contents.length; i++) {
@@ -176,29 +175,8 @@ public class GameItems {
      */
     public static final double LEGACY_ATTACK_SPEED = 1024.0;
 
-    public Config getConfig() {
+    public PluginFile getConfig() {
         return config;
-    }
-
-    private static class Config extends PluginFile {
-
-        public Config() {
-            super(new File(FileManager.getPluginFolder(), "items.yml"), "inventory");
-        }
-
-
-        @Override
-        public void createFile() throws IOException {
-            if (!super.getSourceFile().createNewFile()) {
-                throw new Error("Couldn't create file 'arenas.yml'!");
-            }
-        }
-
-        @Override
-        public void update() throws IOException {
-            //no update necessary
-        }
-
     }
 
 }

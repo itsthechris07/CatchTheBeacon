@@ -23,11 +23,11 @@ import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
-import java.io.PrintWriter;
-import java.time.LocalDateTime;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
@@ -41,6 +41,7 @@ public class Game {
      * /ctb start and the start item in the lobby
      */
     public static final String START_PERMISSION = VipPerks.PERMISSION;
+    private static final DateTimeFormatter LOG_TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
     private final CatchTheBeacon instance;
     private final Arena arena;
     private final GameStateManager gameStateManager;
@@ -109,11 +110,11 @@ public class Game {
         this.teamSpawns = new HashMap<>();
         this.gameWorld = new GameWorld(arena.getDirectory(), uniqueId);
         LobbyMap lobby = arena.getLobbyMap();
-        this.lobbyWorld = new GameWorld(arena.getLobbyMap().getDirectory(), uniqueId + "_lobby");
+        this.lobbyWorld = new GameWorld(lobby.getDirectory(), uniqueId + "_lobby");
         this.lobbyWorld.loadWorld();
         this.lobbySpawn = lobby.getSpawnLocation();
         if (lobbySpawn == null) {
-            throw new Error("Location is null!");
+            throw new IllegalStateException("Arena '" + arena.getName() + "' has no lobby spawn");
         }
         this.lobbySpawn.setWorld(lobbyWorld.getWorld());
 
@@ -134,26 +135,19 @@ public class Game {
     }
 
     public void log(String message) {
-        File logsDir = instance.getFileManager().getLogsDir();
-        File logFile = new File(logsDir, getUniqueId() + ".txt");
+        Path logFile = instance.getFileManager().getLogsDir().toPath().resolve(getUniqueId() + ".txt");
+        String line = "[" + LOG_TIME.format(LocalTime.now()) + "] " + message + System.lineSeparator();
         try {
-            if (logFile.exists() || logFile.createNewFile()) {
-                FileWriter fw = new FileWriter(logFile, true);
-                PrintWriter pw = new PrintWriter(fw);
-                String time = DateTimeFormatter.ofPattern("HH:mm:ss").format(LocalDateTime.now());
-                pw.println("[" + time + "] " + message);
-                pw.flush();
-                pw.close();
-            }
+            Files.writeString(logFile, line, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (IOException ignored) {
+            // the game log is only for debugging
         }
     }
 
     @Nullable
     public Beacon getBeacon(Location location) {
-        for (Team team : beacons.keySet()) {
-            Set<Beacon> allBeacons = beacons.get(team);
-            for (Beacon beacon : allBeacons) {
+        for (Set<Beacon> teamBeacons : beacons.values()) {
+            for (Beacon beacon : teamBeacons) {
                 if (WorldUtils.isSameBlock(location, beacon.getLocation())) {
                     return beacon;
                 }
@@ -164,13 +158,12 @@ public class Game {
 
     @NotNull
     public Set<Beacon> getBeacons(Team team) {
-        return new HashSet<>(this.beacons.getOrDefault(team, new HashSet<>()));
+        return new HashSet<>(this.beacons.getOrDefault(team, Set.of()));
     }
 
     @Nullable
     public Beacon getBeacon(Team team, Beacon.Position position) {
-        if (!this.beacons.containsKey(team)) return null;
-        for (Beacon beacon : this.beacons.get(team)) {
+        for (Beacon beacon : this.beacons.getOrDefault(team, Set.of())) {
             if (beacon.getPosition().equals(position)) return beacon;
         }
         return null;
@@ -214,7 +207,7 @@ public class Game {
             makesRoom.sendMessage(LangText.VIP_MADE_ROOM, gamePlayer.getPlayer().displayName());
         }
         log("Player '" + gamePlayer.getPlayer().getName() + "' joined the game.");
-        if (gamePlayers.size() == 0) {
+        if (gamePlayers.isEmpty()) {
             getGameStateManager().setGameState(GameState.LOBBY);
         }
         this.gamePlayers.add(gamePlayer);
@@ -660,10 +653,8 @@ public class Game {
     @NotNull
     public Set<GamePlayer> getGamePlayers(@NotNull Team team) {
         Set<GamePlayer> players = new HashSet<>();
-        for (GamePlayer gamePlayer : getGamePlayers()) {
-            if (gamePlayer.getTeam() != null && gamePlayer.getTeam().equals(team)) {
-                players.add(gamePlayer);
-            }
+        for (GamePlayer gamePlayer : gamePlayers) {
+            if (team.equals(gamePlayer.getTeam())) players.add(gamePlayer);
         }
         return players;
     }

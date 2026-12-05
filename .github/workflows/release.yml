@@ -1,5 +1,7 @@
 # Publishes a release when a version tag is pushed: GitHub (the update checker of the plugin reads these releases),
-# then Modrinth and Hangar (build.gradle.kts, tokens in the environment "release"). SpigotMC has no upload API.
+# then Hangar (build.gradle.kts, token in the environment "release"). SpigotMC has no upload API.
+# Modrinth is not published to (user decision): the task stays in build.gradle.kts, add :modrinth and MODRINTH_TOKEN
+# below to publish there again.
 #   1. set `version` in build.gradle.kts (e.g. 1.1.0) and commit
 #   2. git tag v1.1.0 && git push origin v1.1.0
 # The release notes are the commit subjects since the previous tag.
@@ -77,8 +79,7 @@ jobs:
         run: gh release view "$GITHUB_REF_NAME" --json body --jq .body > notes.md
 
       # the build is reproducible: the same jar as in the GitHub release
-      - name: Upload to Modrinth and Hangar
+      - name: Upload to Hangar
         env:
-          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
           HANGAR_API_KEY: ${{ secrets.HANGAR_API_KEY }}
-        run: chmod +x gradlew && ./gradlew :modrinth :publishPluginPublicationToHangar --continue -PreleaseNotes=notes.md
+        run: chmod +x gradlew && ./gradlew :publishPluginPublicationToHangar -PreleaseNotes=notes.md

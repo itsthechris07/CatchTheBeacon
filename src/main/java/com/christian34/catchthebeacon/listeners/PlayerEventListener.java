@@ -22,6 +22,7 @@ import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.FireworkEffect;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.Particle;
@@ -42,16 +43,13 @@ import org.bukkit.event.entity.*;
 import org.bukkit.event.inventory.CraftItemEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.inventory.InventoryType;
-import org.bukkit.GameMode;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.meta.FireworkMeta;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
-
-import org.jetbrains.annotations.Nullable;
 
 import static com.christian34.catchthebeacon.lib.lang.I.i18n;
 
@@ -79,21 +77,19 @@ public class PlayerEventListener implements Listener {
 
     @EventHandler
     public void onPlayerPickupItemEvent(EntityPickupItemEvent e) {
-        if (!(e.getEntity() instanceof Player)) return;
-        if (eventListener.cancel((Player) e.getEntity(), e)) e.setCancelled(true);
+        if (e.getEntity() instanceof Player player && eventListener.cancel(player, e)) e.setCancelled(true);
     }
 
     @EventHandler
     public void onEntityDamageEvent(EntityDamageEvent e) {
-        if (!(e.getEntity() instanceof Player)) return;
-        if (eventListener.cancel((Player) e.getEntity(), e)) e.setCancelled(true);
+        if (e.getEntity() instanceof Player player && eventListener.cancel(player, e)) e.setCancelled(true);
     }
 
     @EventHandler
     public void onEntityDamageByEntityEvent(EntityDamageByEntityEvent e) {
-        if (!(e.getEntity() instanceof Player) && !(e.getDamager() instanceof Player)) return;
-        Player player = (Player) (e.getEntity() instanceof Player ? e.getEntity() : e.getDamager());
-        if (eventListener.cancel(player, e)) {
+        Player player = e.getEntity() instanceof Player victim ? victim
+                : e.getDamager() instanceof Player damager ? damager : null;
+        if (player != null && eventListener.cancel(player, e)) {
             e.setDamage(0);
         }
     }
@@ -132,14 +128,7 @@ public class PlayerEventListener implements Listener {
                     beacon.getTeam().getDisplayName()));
             playDestroyEffects(game, beacon, gamePlayer, e.getBlock());
 
-            boolean beaconsLeft = false;
-            for (Beacon b : game.getBeacons(beacon.getTeam())) {
-                if (b.isAlive()) {
-                    beaconsLeft = true;
-                    break;
-                }
-            }
-            if (!beaconsLeft) {
+            if (game.getBeacons(beacon.getTeam()).stream().noneMatch(Beacon::isAlive)) {
                 // all beacons of the team alone
                 boolean solo = game.getDestroyedBeacons().stream()
                         .filter(destroyed -> destroyed.beacon().getTeam() == beacon.getTeam())
@@ -314,8 +303,7 @@ public class PlayerEventListener implements Listener {
 
     @EventHandler
     public void onFoodLevelChangeEvent(FoodLevelChangeEvent e) {
-        if (!(e.getEntity() instanceof Player)) return;
-        if (eventListener.cancel((Player) e.getEntity(), e)) e.setCancelled(true);
+        if (e.getEntity() instanceof Player player && eventListener.cancel(player, e)) e.setCancelled(true);
     }
 
     @EventHandler
@@ -325,8 +313,7 @@ public class PlayerEventListener implements Listener {
 
     @EventHandler
     public void onCraftItemEvent(CraftItemEvent e) {
-        if (!(e.getWhoClicked() instanceof Player)) return;
-        if (eventListener.cancel((Player) e.getWhoClicked(), e)) e.setCancelled(true);
+        if (e.getWhoClicked() instanceof Player player && eventListener.cancel(player, e)) e.setCancelled(true);
     }
 
     @EventHandler
@@ -336,8 +323,9 @@ public class PlayerEventListener implements Listener {
 
     @EventHandler
     public void onProjectileLaunchEvent(ProjectileLaunchEvent e) {
-        if (!(e.getEntity() instanceof Player)) return;
-        if (eventListener.cancel((Player) e.getEntity(), e)) e.setCancelled(true);
+        // the entity is the projectile, the player is its shooter
+        if (!(e.getEntity().getShooter() instanceof Player shooter)) return;
+        if (eventListener.cancel(shooter, e)) e.setCancelled(true);
     }
 
     @EventHandler
@@ -359,11 +347,8 @@ public class PlayerEventListener implements Listener {
         }
         if (!e.getInventory().getType().equals(InventoryType.BEACON)
                 || !WorldUtils.isGameWorld(e.getPlayer().getWorld())) return;
-        Player player = (Player) e.getPlayer();
-        GamePlayer gamePlayer = instance.getUser(player);
-        Game game = gamePlayer.getGame();
-        if (game == null) return;
-        if (game.getGameState().equals(GameState.INGAME)) e.setCancelled(true);
+        Game game = instance.getUser((Player) e.getPlayer()).getGame();
+        if (game != null && game.getGameState() == GameState.INGAME) e.setCancelled(true);
     }
 
     @EventHandler
@@ -494,6 +479,7 @@ public class PlayerEventListener implements Listener {
             e.setCancelled(true);
         }
     }
+
     @EventHandler
     public void onPlayerRespawnEvent(PlayerRespawnEvent e) {
         if (!WorldUtils.isGameWorld(e.getPlayer().getWorld())) return;

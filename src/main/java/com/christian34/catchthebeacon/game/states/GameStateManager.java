@@ -3,21 +3,21 @@ package com.christian34.catchthebeacon.game.states;
 import com.christian34.catchthebeacon.game.Game;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 
 public class GameStateManager {
     private final Game game;
-    private final ArrayList<State> states;
+    private final Map<GameState, State> states = new EnumMap<>(GameState.class);
     private State currentGameState;
 
     public GameStateManager(Game game) {
         this.game = game;
-        this.states = new ArrayList<>();
-        states.add(new PendingState(game));
-        states.add(new LobbyState(game));
-        states.add(new IngameState(game));
-        states.add(new EndingState(game));
-        states.add(new RestartState(game));
+        for (State state : List.of(new PendingState(game), new LobbyState(game), new IngameState(game),
+                new EndingState(game), new RestartState(game))) {
+            states.put(state.getGameState(), state);
+        }
         this.currentGameState = getGameState(GameState.PENDING);
     }
 
@@ -43,13 +43,9 @@ public class GameStateManager {
 
     @NotNull
     private State getGameState(GameState gameState) {
-        for (State state : states) {
-            if (state.getGameState() == gameState) {
-                return state;
-            }
-        }
-        throw new Error("Couldn't handle game status");
+        State state = states.get(gameState);
+        if (state == null) throw new IllegalArgumentException("No state for " + gameState);
+        return state;
     }
-
 
 }

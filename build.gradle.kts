@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "com.christian34.catchthebeacon"
-version = "1.2.0"
+version = "1.2.1"
 
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(25)
@@ -35,7 +35,7 @@ repositories {
 
 // the Paper version the plugin is built for (= the oldest supported one); -PpaperApi=<version> compiles against a
 // newer one to find API changes early (the tests keep using MockBukkit and the API of this version)
-val paperApi = providers.gradleProperty("paperApi").getOrElse("26.2.build.132-stable")
+val paperApi = providers.gradleProperty("paperApi").getOrElse("26.2.build.135-stable")
 
 dependencies {
     // Paper API already ships Adventure (incl. MiniMessage + legacy serializer)
@@ -61,7 +61,7 @@ dependencies {
     // optional: god mode, vanish, /back, ... (integrations/EssentialsSupport)
     compileOnly("net.essentialsx:EssentialsX:2.21.2") { isTransitive = false }
     // optional: the worlds of games aren't managed by Multiverse (integrations/MultiverseSupport)
-    compileOnly("org.mvplugins.multiverse.core:multiverse-core:5.8.1") { isTransitive = false }
+    compileOnly("org.mvplugins.multiverse.core:multiverse-core:5.8.2") { isTransitive = false }
     compileOnly("org.mvplugins.multiverse.inventories:multiverse-inventories:5.3.6") { isTransitive = false }
     // optional: money for kills, beacons and wins (integrations/EconomySupport); VaultUnlocked (the Vault fork) contains
     // the legacy Vault api (net.milkbowl.vault) and its new one (net.milkbowl.vault2), like in EasyPrefix
@@ -72,11 +72,11 @@ dependencies {
     implementation("org.incendo:cloud-minecraft-extras:2.0.1")
     // anonymous statistics (bstats.org) and error reports (sentry.io), see Telemetry
     implementation("org.bstats:bstats-bukkit:3.2.1")
-    implementation("io.sentry:sentry:8.65.0")
+    implementation("io.sentry:sentry:8.67.0")
 
     // tests run the plugin against a mocked Paper server
     testImplementation("io.papermc.paper:paper-api:26.3.build.249-stable")
-    testImplementation("org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.123.0")
+    testImplementation("org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.130.1")
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testImplementation("org.jetbrains:annotations:26.1.0")
@@ -216,8 +216,8 @@ tasks {
     }
 }
 
-// uploads to Modrinth (modrinth) and Hangar (publishPluginPublicationToHangar), run by .github/workflows/release.yml;
-// -PpublishDryRun only shows what Modrinth would get
+// uploads to Hangar (publishPluginPublicationToHangar), run by .github/workflows/release.yml; the Modrinth upload
+// (modrinth) is configured, but not run by the workflow; -PpublishDryRun only shows what Modrinth would get
 val minecraftVersions = listOf("26.2", "26.3")
 // the release notes, written by the workflow
 val releaseNotes = providers.gradleProperty("releaseNotes").map { file(it).readText() }

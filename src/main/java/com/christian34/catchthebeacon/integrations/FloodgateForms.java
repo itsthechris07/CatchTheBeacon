@@ -1,5 +1,6 @@
 package com.christian34.catchthebeacon.integrations;
 
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.Debug;
 import com.christian34.catchthebeacon.lib.Menu;
 import com.christian34.catchthebeacon.lib.lang.I;
@@ -35,7 +36,7 @@ class FloodgateForms implements BedrockForms {
                 form.button(text);
             }
             // the answer comes from the network thread
-            form.validResultHandler(response -> Bukkit.getScheduler().runTask(plugin, () -> {
+            form.validResultHandler(response -> Scheduler.next(player, () -> {
                 int id = response.clickedButtonId();
                 if (player.isOnline() && id >= 0 && id < buttons.size()) buttons.get(id).action().accept(player);
             }));

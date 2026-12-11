@@ -9,9 +9,14 @@ import java.util.Objects;
 
 public class WorldUtils {
 
+    /**
+     * @return the name of the world; for worlds of games their key (on Folia, worlds of data packs are called
+     * world_minecraft_ctb_folia)
+     */
     public static String getWorldName(@Nullable World world) {
         if (world == null) return "";
-        return world.getName();
+        String key = world.getKey().getKey();
+        return key.startsWith("ctb_") ? key : world.getName();
     }
 
     public static boolean isGameWorld(@Nullable World world) {

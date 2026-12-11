@@ -5,6 +5,7 @@ import com.christian34.catchthebeacon.files.FileManager;
 import com.christian34.catchthebeacon.game.Game;
 import com.christian34.catchthebeacon.game.GameItems;
 import com.christian34.catchthebeacon.game.GameManager;
+import com.christian34.catchthebeacon.game.map.FoliaWorlds;
 import com.christian34.catchthebeacon.game.map.GameWorld;
 import com.christian34.catchthebeacon.game.map.MapHandler;
 import com.christian34.catchthebeacon.game.map.MapTemplate;
@@ -21,6 +22,7 @@ import com.christian34.catchthebeacon.integrations.NpcSupport;
 import com.christian34.catchthebeacon.integrations.PartySupport;
 import com.christian34.catchthebeacon.integrations.VanishSupport;
 import com.christian34.catchthebeacon.lib.GameScoreboard;
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.stats.AchievementManager;
 import com.christian34.catchthebeacon.stats.StatsExpansion;
 import com.christian34.catchthebeacon.stats.StatsManager;
@@ -190,8 +192,23 @@ public class CatchTheBeacon extends JavaPlugin {
         this.commandManager = commandManager;
     }
 
+    @Override
+    public void onLoad() {
+        if (Scheduler.FOLIA) {
+            // before the worlds are loaded: Folia can't load them later (plugins/CatchTheBeacon/../.. = the server)
+            FoliaWorlds.prepare(getDataFolder(), getDataFolder().getAbsoluteFile().getParentFile().getParentFile(),
+                    getLogger());
+        }
+    }
+
     public void onEnable() {
         instance = this;
+        if (Scheduler.FOLIA && FoliaWorlds.isRestartNeeded()) {
+            // the data pack with the worlds of the game is read at the next start
+            getLogger().warning("The worlds of the game are loaded after a restart: shutting down the server once"
+                    + " (start it again, or let your start script / host do it)");
+            Scheduler.globalLater(Bukkit::shutdown, 1);
+        }
         // Multiverse may have loaded worlds of games again
         MultiverseSupport.hook(this);
         GameWorld.deleteLeftovers();
@@ -243,7 +260,7 @@ public class CatchTheBeacon extends JavaPlugin {
         this.updateChecker.start();
 
         if (Boolean.getBoolean(DEBUG_AUTOSTART_PROPERTY)) {
-            Bukkit.getScheduler().runTaskLater(this, this::debugAutostart, 10L);
+            Scheduler.globalLater(this::debugAutostart, 10L);
         }
     }
 

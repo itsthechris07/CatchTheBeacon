@@ -1,5 +1,6 @@
 package com.christian34.catchthebeacon.game.map;
 
+import com.christian34.catchthebeacon.utils.WorldUtils;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.Debug;
 import com.christian34.catchthebeacon.files.ArenasFile;
@@ -127,7 +128,7 @@ public class MapHandler {
      * worlds of the server that can be imported as a map (not the copies made by this plugin)
      */
     public static List<World> getImportableWorlds() {
-        return Bukkit.getWorlds().stream().filter(world -> !world.getName().startsWith(GameWorld.PREFIX)).toList();
+        return Bukkit.getWorlds().stream().filter(world -> !WorldUtils.isGameWorld(world)).toList();
     }
 
     @Nullable

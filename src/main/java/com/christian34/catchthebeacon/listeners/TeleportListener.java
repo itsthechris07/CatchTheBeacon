@@ -1,5 +1,6 @@
 package com.christian34.catchthebeacon.listeners;
 
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.game.Game;
 import com.christian34.catchthebeacon.user.GamePlayer;
@@ -28,7 +29,7 @@ public class TeleportListener implements @NotNull Listener {
     public void onTeleport(PlayerTeleportEvent e) {
         if (WorldUtils.isGameWorld(e.getTo().getWorld())) return;
         Player player = e.getPlayer();
-        Bukkit.getScheduler().runTaskLater(this.plugin, () -> {
+        Scheduler.later(player, () -> {
             // where he is now: he may have joined a game in the meantime
             if (!player.isOnline() || WorldUtils.isGameWorld(player.getWorld())) return;
             GamePlayer gamePlayer = plugin.getUser(player);

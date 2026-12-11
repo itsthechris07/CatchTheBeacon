@@ -1,5 +1,6 @@
 package com.christian34.catchthebeacon.user;
 
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.Debug;
 import com.christian34.catchthebeacon.files.FileManager;
@@ -26,6 +27,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.concurrent.CompletableFuture;
 import java.util.List;
 
 /**
@@ -261,9 +263,13 @@ public class UserStorage {
         if (compassTarget != null) player.setCompassTarget(compassTarget);
         player.updateInventory();
         Location location = getLocation(data, "location");
-        if (location != null) player.teleport(location);
+        boolean flying = data.getBoolean("flying");
+        CompletableFuture<Boolean> teleport = location != null ? Scheduler.teleport(player, location)
+                : CompletableFuture.completedFuture(true);
         // after the teleport: changing the world may reset it
-        if (player.getAllowFlight()) player.setFlying(data.getBoolean("flying"));
+        teleport.thenRun(() -> Scheduler.run(player, () -> {
+            if (player.getAllowFlight()) player.setFlying(flying);
+        }));
     }
 
     private static void setMaxHealth(Player player, double health) {

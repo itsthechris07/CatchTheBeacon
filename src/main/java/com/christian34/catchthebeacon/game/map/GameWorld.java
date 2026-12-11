@@ -2,6 +2,7 @@ package com.christian34.catchthebeacon.game.map;
 
 import com.christian34.catchthebeacon.Debug;
 import com.christian34.catchthebeacon.files.FileManager;
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.utils.WorldUtils;
 import com.google.common.base.Preconditions;
 import org.bukkit.Bukkit;
@@ -43,7 +44,9 @@ public class GameWorld {
         if (sourceFile == null || !sourceFile.exists()) {
             throw new IllegalArgumentException("Map folder " + sourceFile + " does not exist!");
         }
-        this.worldName = (PREFIX + name).toLowerCase(Locale.ROOT);
+        String worldName = (PREFIX + name).toLowerCase(Locale.ROOT);
+        // Folia: the worlds loaded at the start of the server (FoliaWorlds)
+        this.worldName = Scheduler.FOLIA ? FoliaWorlds.getWorldName(worldName) : worldName;
     }
 
     /**
@@ -73,6 +76,8 @@ public class GameWorld {
      * deletes all copies of maps that are left over (e.g. after a crash)
      */
     public static void deleteLeftovers() {
+        // Folia: the worlds of the game are loaded with the server (FoliaWorlds) and can't be unloaded
+        if (Scheduler.FOLIA) return;
         for (World world : Bukkit.getWorlds()) {
             if (world.getName().startsWith(PREFIX)) {
                 Bukkit.unloadWorld(world, false);
@@ -89,9 +94,13 @@ public class GameWorld {
     /**
      * the folder with the world data of the map: the map itself, or the overworld of a world saved with 26.1+
      */
+    static File getMapData(File map) {
+        File overworld = new File(map, "dimensions/minecraft/overworld");
+        return overworld.isDirectory() ? overworld : map;
+    }
+
     private File getMapData() {
-        File overworld = new File(sourceFile, "dimensions/minecraft/overworld");
-        return overworld.isDirectory() ? overworld : sourceFile;
+        return getMapData(sourceFile);
     }
 
     private File getWorldFolder() {
@@ -100,6 +109,17 @@ public class GameWorld {
 
     public void loadWorld() {
         if (getWorld() != null) return;
+
+        if (Scheduler.FOLIA) {
+            World world = Bukkit.getWorld(NamespacedKey.minecraft(worldName));
+            if (world == null) {
+                throw new IllegalStateException("Folia can't load worlds while the server runs, only the arena "
+                        + "prepared at the start of the server can be played (network.mode: game)");
+            }
+            this.world = new WeakReference<>(world);
+            setUp(world);
+            return;
+        }
 
         File worldFolder = getWorldFolder();
         FileManager.deleteDirectory(worldFolder);
@@ -114,6 +134,15 @@ public class GameWorld {
         }
 
         this.world = new WeakReference<>(world);
+        setUp(world);
+    }
+
+    private static void setUp(World world) {
+        // Folia: the time and game rules may only be changed on the global thread
+        if (Scheduler.FOLIA && !Bukkit.isGlobalTickThread()) {
+            Scheduler.global(() -> setUp(world));
+            return;
+        }
         world.setAutoSave(false);
         world.setTime(2000);
         world.setGameRule(GameRules.ADVANCE_TIME, false);
@@ -124,13 +153,14 @@ public class GameWorld {
         world.setGameRule(GameRules.ADVANCE_WEATHER, false);
         world.setGameRule(GameRules.SPAWN_MONSTERS, false);
         world.setGameRule(GameRules.SHOW_ADVANCEMENT_MESSAGES, false);
-        if (WorldUtils.isPlayWorld(world)) {
+        // Folia: entities may only be touched on the thread of their region, the listener removes them
+        if (WorldUtils.isPlayWorld(world) && !Scheduler.FOLIA) {
             // mobs of chunks loaded later are removed by the WorldEventListener
             world.getEntitiesByClass(Mob.class).forEach(Entity::remove);
         }
     }
 
-    private static boolean copyMap(File from, File to) {
+    static boolean copyMap(File from, File to) {
         if (!to.mkdirs() && !to.isDirectory()) return false;
         File[] files = from.listFiles();
         if (files == null) return false;
@@ -152,6 +182,12 @@ public class GameWorld {
     public void close(boolean save) throws Exception {
         World world = getWorld();
         if (world == null) return;
+
+        if (Scheduler.FOLIA) {
+            // can't be unloaded: the copy is replaced at the next start of the server
+            this.world = null;
+            return;
+        }
 
         if (!world.getPlayers().isEmpty()) {
             throw new Exception("Can't close world '" + worldName + "'! There are still players in the world.");

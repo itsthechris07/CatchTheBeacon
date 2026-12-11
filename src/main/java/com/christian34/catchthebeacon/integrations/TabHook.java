@@ -1,5 +1,6 @@
 package com.christian34.catchthebeacon.integrations;
 
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.Debug;
 import me.neznamy.tab.api.TabAPI;
@@ -45,7 +46,7 @@ class TabHook implements TabSupport {
         // TAB loads players a moment after they joined (or after /tab reload): the game takes over again
         TabAPI.getInstance().getEventBus().register(PlayerLoadEvent.class, event -> {
             UUID uuid = event.getPlayer().getUniqueId();
-            if (players.containsKey(uuid)) Bukkit.getScheduler().runTask(plugin, () -> apply(uuid));
+            if (players.containsKey(uuid)) Scheduler.global(() -> apply(uuid));
         });
     }
 

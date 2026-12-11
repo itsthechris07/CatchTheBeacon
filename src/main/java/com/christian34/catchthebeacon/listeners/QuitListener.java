@@ -1,5 +1,6 @@
 package com.christian34.catchthebeacon.listeners;
 
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.game.Game;
 import com.christian34.catchthebeacon.lib.lang.LangText;
@@ -39,7 +40,7 @@ public class QuitListener implements @NotNull Listener {
     public void onJoinAfterCrash(PlayerJoinEvent e) {
         Player player = e.getPlayer();
         // after the join is done, otherwise the teleport doesn't work
-        Bukkit.getScheduler().runTask(plugin, () -> {
+        Scheduler.next(player, () -> {
             if (!player.isOnline() || plugin.getUser(player).getUserStorage().isStored()) return;
             if (UserStorage.restoreBackupFile(player)) plugin.getUser(player).sendMessage(LangText.BACKUP_RESTORED);
         });
@@ -54,7 +55,7 @@ public class QuitListener implements @NotNull Listener {
         for (Game game : plugin.getGameManager().getGames()) {
             if (game.canRejoin(player)) {
                 // after the join is done, otherwise the teleport doesn't work
-                Bukkit.getScheduler().runTask(plugin, () -> {
+                Scheduler.next(player, () -> {
                     if (player.isOnline() && game.canRejoin(player)) game.rejoin(plugin.getUser(player));
                 });
                 return;

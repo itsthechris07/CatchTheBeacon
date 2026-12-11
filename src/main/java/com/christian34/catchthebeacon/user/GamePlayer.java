@@ -1,5 +1,6 @@
 package com.christian34.catchthebeacon.user;
 
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.game.Game;
 import com.christian34.catchthebeacon.game.Team;
@@ -153,7 +154,7 @@ public class GamePlayer {
     }
 
     public void teleport(Location location) {
-        this.player.teleport(location);
+        Scheduler.teleport(this.player, location);
     }
 
     /**

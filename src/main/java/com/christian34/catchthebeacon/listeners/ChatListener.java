@@ -1,5 +1,7 @@
 package com.christian34.catchthebeacon.listeners;
 
+import com.christian34.catchthebeacon.utils.WorldUtils;
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.files.ConfigFile;
 import com.christian34.catchthebeacon.game.Game;
@@ -48,7 +50,7 @@ public class ChatListener implements Listener {
         if (Bukkit.isPrimaryThread()) {
             send(gamePlayer, message);
         } else {
-            Bukkit.getScheduler().runTask(instance, () -> send(gamePlayer, message));
+            Scheduler.global(() -> send(gamePlayer, message));
         }
     }
 
@@ -56,7 +58,7 @@ public class ChatListener implements Listener {
      * the user of a player in a ctb_ world, without creating one (the event runs async)
      */
     private GamePlayer findUser(Player player) {
-        if (!player.getWorld().getName().startsWith("ctb_")) return null;
+        if (!WorldUtils.isGameWorld(player.getWorld())) return null;
         Set<GamePlayer> users = instance.getUsers();
         synchronized (users) {
             for (GamePlayer user : users) {

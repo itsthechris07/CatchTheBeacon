@@ -1,5 +1,6 @@
 package com.christian34.catchthebeacon.commands;
 
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.UpdateChecker;
 import com.christian34.catchthebeacon.game.Game;
@@ -129,7 +130,7 @@ public class CommandCatchTheBeacon {
         CompletableFuture<StatsManager.NamedStats> future = player != null
                 ? stats.load(player.getUniqueId()).thenApply(loaded -> new StatsManager.NamedStats(player.getName(), loaded))
                 : stats.find(name);
-        future.whenComplete((result, error) -> Bukkit.getScheduler().runTask(getInstance(), () -> {
+        future.whenComplete((result, error) -> Scheduler.forSender(sender, () -> {
             if (error != null) {
                 sender.sendMessage(I.prefixed(LangText.STATS_LOAD_FAILED));
             } else if (result == null) {
@@ -166,7 +167,7 @@ public class CommandCatchTheBeacon {
                 lines.add(i18n(LangText.TOP_OWN_RANK, rank.rank(), rank.value()));
             }
             return lines;
-        }).whenComplete((lines, error) -> Bukkit.getScheduler().runTask(getInstance(), () -> {
+        }).whenComplete((lines, error) -> Scheduler.forSender(sender, () -> {
             if (error != null) {
                 sender.sendMessage(I.prefixed(LangText.STATS_LOAD_FAILED));
             } else {
@@ -192,7 +193,7 @@ public class CommandCatchTheBeacon {
         CompletableFuture<UUID> uuid = player != null ? CompletableFuture.completedFuture(player.getUniqueId())
                 : getInstance().getStatsManager().findUuid(name);
         uuid.thenCompose(found -> found == null ? CompletableFuture.completedFuture(null) : achievements.load(found))
-                .whenComplete((owned, error) -> Bukkit.getScheduler().runTask(getInstance(), () -> {
+                .whenComplete((owned, error) -> Scheduler.forSender(sender, () -> {
                     if (error != null) {
                         sender.sendMessage(I.prefixed(LangText.ACHIEVEMENTS_LOAD_FAILED));
                     } else if (owned == null) {

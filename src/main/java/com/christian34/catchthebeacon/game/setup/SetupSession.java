@@ -1,5 +1,6 @@
 package com.christian34.catchthebeacon.game.setup;
 
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.game.Beacon;
 import com.christian34.catchthebeacon.game.Team;
@@ -20,7 +21,6 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.PlayerInventory;
-import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.LinkedHashSet;
@@ -38,7 +38,7 @@ public class SetupSession {
     private final Arena arena;
     private final Set<MapTemplate> templates = new LinkedHashSet<>();
     private boolean inLobby;
-    private BukkitTask actionBarTask;
+    private Scheduler.Task actionBarTask;
     private boolean busy;
     private SetupItem lastItem;
     private int lastUseTick;
@@ -93,7 +93,7 @@ public class SetupSession {
             gamePlayer.getUserStorage().restore();
             return false;
         }
-        this.actionBarTask = Bukkit.getScheduler().runTaskTimer(plugin, this::showActionBar, 0L, 20L);
+        this.actionBarTask = Scheduler.timer(getPlayer(), this::showActionBar, 0L, 20L);
         gamePlayer.sendMessage(LangText.SETUP_STARTED, arena.getName());
         getPlayer().sendMessage(I.i18n(LangText.SETUP_HELP, arena.getName()));
         announceNextStep();
@@ -114,7 +114,7 @@ public class SetupSession {
         }
         templates.add(template);
         this.inLobby = lobby;
-        getPlayer().teleport(template.getSpawn());
+        Scheduler.teleport(getPlayer(), template.getSpawn());
         giveItems();
         return true;
     }

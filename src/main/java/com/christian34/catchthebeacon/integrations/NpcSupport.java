@@ -1,5 +1,6 @@
 package com.christian34.catchthebeacon.integrations;
 
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.Debug;
 import com.christian34.catchthebeacon.game.SignManager;
@@ -99,7 +100,7 @@ public class NpcSupport {
                 if (arena != null) plugin.getSignManager().ensureGame(arena);
             }
         }
-        Bukkit.getScheduler().runTaskTimer(plugin, this::updateStatus, 20L, 20L);
+        Scheduler.globalTimer(this::updateStatus, 20L, 20L);
     }
 
     private void register(String name, String prefix, Listener listener, NpcStatusDisplay display) {

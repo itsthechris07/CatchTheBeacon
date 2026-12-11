@@ -1,6 +1,8 @@
 package com.christian34.catchthebeacon.game.states;
 
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.game.Game;
+import org.bukkit.Bukkit;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.EnumMap;
@@ -26,6 +28,11 @@ public class GameStateManager {
     }
 
     public void setGameState(GameState newState) {
+        // Folia: the game runs on the global thread (events of players come from the threads of their regions)
+        if (Scheduler.FOLIA && !Bukkit.isGlobalTickThread()) {
+            Scheduler.global(() -> setGameState(newState));
+            return;
+        }
         this.game.log("setting state to " + newState.name());
         if (currentGameState != null) {
             currentGameState.stop();

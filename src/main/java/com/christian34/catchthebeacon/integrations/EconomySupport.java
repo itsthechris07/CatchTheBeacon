@@ -1,5 +1,6 @@
 package com.christian34.catchthebeacon.integrations;
 
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.Debug;
 import com.christian34.catchthebeacon.lib.lang.I;
@@ -43,7 +44,7 @@ public class EconomySupport {
         this.vaultUnlockedInstalled = classExists(VaultUnlockedEconomy.CLASS);
         // economy plugins are often enabled after this plugin - their economy is looked up on every payment
         if (vaultInstalled && isEnabled()) {
-            Bukkit.getScheduler().runTask(plugin, () -> {
+            Scheduler.global(() -> {
                 EconomyProvider economy = getProvider();
                 if (economy == null) {
                     Debug.warn("rewards.enabled is true, but no economy plugin is registered at Vault");

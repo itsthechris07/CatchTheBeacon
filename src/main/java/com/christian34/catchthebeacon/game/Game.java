@@ -1,5 +1,6 @@
 package com.christian34.catchthebeacon.game;
 
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.Debug;
 import com.christian34.catchthebeacon.game.map.Arena;
@@ -19,7 +20,6 @@ import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
-import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -56,7 +56,7 @@ public class Game {
     /**
      * players who have left the running game and can come back (see {@link #disconnect(GamePlayer)})
      */
-    private final Map<UUID, Rejoin> rejoins = new HashMap<>();
+    private final Map<UUID, Rejoin> rejoins = new java.util.concurrent.ConcurrentHashMap<>();
     /**
      * blocks placed by players in the game world (game.only-placed-blocks-breakable)
      */
@@ -91,7 +91,7 @@ public class Game {
         }
     }
 
-    private record Rejoin(Team team, int kills, BukkitTask expiry) {
+    private record Rejoin(Team team, int kills, Scheduler.Task expiry) {
     }
 
     /**
@@ -272,7 +272,7 @@ public class Game {
             return;
         }
         UUID uuid = gamePlayer.getPlayer().getUniqueId();
-        BukkitTask expiry = Bukkit.getScheduler().runTaskLater(instance, () -> {
+        Scheduler.Task expiry = Scheduler.globalLater(() -> {
             rejoins.remove(uuid);
             checkForWinner();
         }, seconds * 20L);

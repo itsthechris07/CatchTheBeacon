@@ -1,5 +1,6 @@
 package com.christian34.catchthebeacon.game.states;
 
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.Debug;
 import com.christian34.catchthebeacon.game.Beacon;
@@ -91,13 +92,15 @@ public class EndingState implements State {
                 Title.Times.times(Duration.ofMillis(500), Duration.ofSeconds(5), Duration.ofSeconds(1)));
         for (GamePlayer gamePlayer : game.getGamePlayers()) {
             Player player = gamePlayer.getPlayer();
-            player.setGameMode(GameMode.ADVENTURE);
-            player.setAllowFlight(true);
-            player.setHealth(player.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue());
-            player.setFoodLevel(20);
-            player.showTitle(title);
-            player.playSound(player.getLocation(), winner != null && winner.equals(gamePlayer.getTeam())
-                    ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.ENTITY_WITHER_DEATH, 1f, 1f);
+            Scheduler.run(player, () -> {
+                player.setGameMode(GameMode.ADVENTURE);
+                player.setAllowFlight(true);
+                player.setHealth(player.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH).getValue());
+                player.setFoodLevel(20);
+                player.showTitle(title);
+                player.playSound(player.getLocation(), winner != null && winner.equals(gamePlayer.getTeam())
+                        ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.ENTITY_WITHER_DEATH, 1f, 1f);
+            });
         }
 
         int duration = getDuration();
@@ -149,7 +152,8 @@ public class EndingState implements State {
         ThreadLocalRandom random = ThreadLocalRandom.current();
         for (GamePlayer gamePlayer : players) {
             Location location = gamePlayer.getPlayer().getLocation().add(random.nextDouble(-4, 4), 1, random.nextDouble(-4, 4));
-            location.getWorld().spawn(location, Firework.class, firework -> {
+            // Folia: entities are spawned on the thread of the region
+            Scheduler.run(location, () -> location.getWorld().spawn(location, Firework.class, firework -> {
                 FireworkMeta meta = firework.getFireworkMeta();
                 meta.addEffect(FireworkEffect.builder()
                         .with(random.nextBoolean() ? FireworkEffect.Type.BALL_LARGE : FireworkEffect.Type.STAR)
@@ -160,8 +164,8 @@ public class EndingState implements State {
                         .build());
                 meta.setPower(1);
                 firework.setFireworkMeta(meta);
-            });
-            if (winner != null) VipPerks.launchWinFirework(gamePlayer.getPlayer(), color);
+            }));
+            if (winner != null) Scheduler.run(gamePlayer.getPlayer(), () -> VipPerks.launchWinFirework(gamePlayer.getPlayer(), color));
         }
     }
 
@@ -176,12 +180,14 @@ public class EndingState implements State {
         List<GamePlayer> everybody = new ArrayList<>(game.getGamePlayers());
         everybody.addAll(game.getSpectators());
         for (GamePlayer gamePlayer : everybody) {
-            game.quit(gamePlayer);
-            if (network.isGameServer()) {
-                network.sendToLobby(gamePlayer.getPlayer());
-            } else {
-                gamePlayer.getPlayer().sendMessage(playAgain);
-            }
+            Scheduler.run(gamePlayer.getPlayer(), () -> {
+                game.quit(gamePlayer);
+                if (network.isGameServer()) {
+                    network.sendToLobby(gamePlayer.getPlayer());
+                } else {
+                    gamePlayer.getPlayer().sendMessage(playAgain);
+                }
+            });
         }
         game.getGameStateManager().setGameState(GameState.RESTART);
     }

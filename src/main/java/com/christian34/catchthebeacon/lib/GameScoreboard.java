@@ -52,7 +52,8 @@ public class GameScoreboard {
 
     public GameScoreboard(CatchTheBeacon plugin) {
         this.plugin = plugin;
-        Bukkit.getScheduler().runTaskTimer(plugin, this::updateAll, 20L, 10L);
+        // Folia doesn't support scoreboards (its API throws): no sidebar there, TAB can show one
+        if (!Scheduler.FOLIA) Scheduler.globalTimer(this::updateAll, 20L, 10L);
     }
 
     private void updateAll() {

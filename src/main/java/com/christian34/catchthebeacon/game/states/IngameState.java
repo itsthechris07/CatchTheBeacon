@@ -1,5 +1,6 @@
 package com.christian34.catchthebeacon.game.states;
 
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.files.ConfigFile;
 import com.christian34.catchthebeacon.game.Beacon;
@@ -14,10 +15,10 @@ import com.christian34.catchthebeacon.user.GamePlayer;
 import com.christian34.catchthebeacon.utils.WorldUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
-import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -43,7 +44,7 @@ public class IngameState implements State {
      */
     private static final int TIP_SECONDS = 8;
     private final Game game;
-    private BukkitTask checker;
+    private Scheduler.Task checker;
     private int startTick;
     private List<GameEvent> events = new ArrayList<>();
     private int nextEvent;
@@ -60,13 +61,15 @@ public class IngameState implements State {
         this.nextEvent = 0;
         for (GamePlayer gamePlayer : game.getGamePlayers()) {
             Player player = gamePlayer.getPlayer();
-            gamePlayer.getUserStorage().cleanPlayer();
-            Team team = gamePlayer.getTeam();
-            player.teleport(game.getTeamSpawn(team));
-            player.setGameMode(GameMode.SURVIVAL);
-            GameItems.setItems(gamePlayer);
+            Scheduler.run(player, () -> {
+                gamePlayer.getUserStorage().cleanPlayer();
+                Team team = gamePlayer.getTeam();
+                Scheduler.teleport(player, game.getTeamSpawn(team));
+                player.setGameMode(GameMode.SURVIVAL);
+                GameItems.setItems(gamePlayer);
+            });
         }
-        this.checker = Bukkit.getScheduler().runTaskTimer(CatchTheBeacon.getInstance(), this::tick, 20L, 20L);
+        this.checker = Scheduler.globalTimer(this::tick, 20L, 20L);
     }
 
     @Override
@@ -114,13 +117,13 @@ public class IngameState implements State {
                     double distance = distance(player, beacon);
                     if (distance <= warningRadius) isInDanger = true;
                     if (distance <= fatigueRadius) {
-                        player.addPotionEffect(new PotionEffect(PotionEffectType.MINING_FATIGUE, EFFECT_TICKS,
+                        addEffect(player, new PotionEffect(PotionEffectType.MINING_FATIGUE, EFFECT_TICKS,
                                 fatigueLevel - 1, false, false, true));
                     }
                     if (distance <= trapRadius && beacon.isTrapArmed()) {
                         beacon.disarmTrap();
-                        player.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, trapTicks, 0));
-                        player.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, trapTicks, 1));
+                        addEffect(player, new PotionEffect(PotionEffectType.BLINDNESS, trapTicks, 0));
+                        addEffect(player, new PotionEffect(PotionEffectType.SLOWNESS, trapTicks, 1));
                         enemy.sendMessage(i18n(LangText.TRAP_TRIGGERED_YOU));
                         game.broadcast(team, i18n(LangText.TRAP_TRIGGERED, enemy.getDisplayName(), position.getName()));
                     }
@@ -133,7 +136,7 @@ public class IngameState implements State {
                 for (GamePlayer defender : game.getGamePlayers(team)) {
                     double distance = distance(defender.getPlayer(), beacon);
                     if (distance <= regenerationRadius) {
-                        defender.getPlayer().addPotionEffect(new PotionEffect(PotionEffectType.REGENERATION,
+                        addEffect(defender.getPlayer(), new PotionEffect(PotionEffectType.REGENERATION,
                                 EFFECT_TICKS + 20, 0, false, false, true));
                     }
                     // defending against enemies near the beacon is no camping
@@ -157,7 +160,7 @@ public class IngameState implements State {
             gamePlayer.setCampingSeconds(seconds);
             if (seconds > maxSeconds) {
                 if (seconds == maxSeconds + 1) gamePlayer.sendMessage(i18n(LangText.CAMPING));
-                gamePlayer.getPlayer().addPotionEffect(new PotionEffect(PotionEffectType.POISON, EFFECT_TICKS, 0));
+                addEffect(gamePlayer.getPlayer(), new PotionEffect(PotionEffectType.POISON, EFFECT_TICKS, 0));
             }
         }
     }
@@ -189,7 +192,8 @@ public class IngameState implements State {
             Beacon target = getCompassTarget(gamePlayer);
             if (target == null) continue;
             Player player = gamePlayer.getPlayer();
-            player.setCompassTarget(target.getLocation().clone().add(0.5, 0, 0.5));
+            Location compassTarget = target.getLocation().clone().add(0.5, 0, 0.5);
+            Scheduler.run(player, () -> player.setCompassTarget(compassTarget));
             if (InteractionItems.getBeaconCompass().isSimilar(player.getInventory().getItemInMainHand())) {
                 boolean defend = target.getTeam() == gamePlayer.getTeam();
                 player.sendActionBar(i18n(defend ? LangText.COMPASS_DEFEND : LangText.COMPASS_ENEMY,
@@ -253,6 +257,13 @@ public class IngameState implements State {
      */
     public long getSecondsUntil(GameEvent event) {
         return Math.max(0, eventSecond(event) - getSecondsPlayed());
+    }
+
+    /**
+     * the tick runs on the global thread, on Folia the player may only be changed on the thread of his region
+     */
+    private static void addEffect(Player player, PotionEffect effect) {
+        Scheduler.run(player, () -> player.addPotionEffect(effect));
     }
 
     private static double distance(Player player, Beacon beacon) {

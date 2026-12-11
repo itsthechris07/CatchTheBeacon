@@ -1,5 +1,6 @@
 package com.christian34.catchthebeacon.game.map;
 
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.lib.lang.I;
 import com.christian34.catchthebeacon.lib.lang.LangText;
@@ -71,7 +72,7 @@ public class FirstStepsGuide implements Listener {
         Player player = e.getPlayer();
         if (!player.hasPermission("ctb.admin") || !isNeeded()) return;
         // after the join messages of the server and other plugins, so it doesn't get lost
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+        Scheduler.later(player, () -> {
             if (player.isOnline() && isNeeded()) send(player);
         }, JOIN_DELAY_TICKS);
     }

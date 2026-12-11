@@ -1,5 +1,6 @@
 package com.christian34.catchthebeacon.listeners;
 
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.game.Beacon;
 import com.christian34.catchthebeacon.game.Game;
@@ -493,7 +494,7 @@ public class PlayerEventListener implements Listener {
             e.setRespawnLocation(game.getTeamSpawn(team));
             GameItems.setItems(gamePlayer);
             // effects can only be added after the respawn
-            Bukkit.getScheduler().runTask(instance, () -> game.applyEventEffects(e.getPlayer()));
+            Scheduler.next(e.getPlayer(), () -> game.applyEventEffects(e.getPlayer()));
             int seconds = instance.getFileManager().getConfigFile().getInt("game.respawn-protection");
             if (seconds > 0) {
                 gamePlayer.protectFor(seconds);
@@ -531,7 +532,7 @@ public class PlayerEventListener implements Listener {
         if (game == null || game.getGameState() != GameState.ENDING || gamePlayer.getTeam() == null) return;
         e.setCancelled(true);
         player.setFallDistance(0);
-        player.teleport(game.getTeamSpawn(gamePlayer.getTeam()));
+        Scheduler.teleport(player, game.getTeamSpawn(gamePlayer.getTeam()));
     }
 
     private boolean showDeathMessages() {

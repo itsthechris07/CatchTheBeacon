@@ -1,5 +1,6 @@
 package com.christian34.catchthebeacon.game;
 
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.Debug;
 import com.christian34.catchthebeacon.game.map.Arena;
@@ -11,6 +12,7 @@ import com.christian34.catchthebeacon.user.GamePlayer;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.Sign;
@@ -98,7 +100,7 @@ public class SignManager implements Listener {
             }
         }
         Bukkit.getPluginManager().registerEvents(this, plugin);
-        Bukkit.getScheduler().runTaskTimer(plugin, this::updateAll, 20L, 20L);
+        Scheduler.globalTimer(this::updateAll, 20L, 20L);
     }
 
     /**
@@ -143,19 +145,24 @@ public class SignManager implements Listener {
         for (JoinSign sign : signs) {
             World world = Bukkit.getWorld(sign.world());
             if (world == null || !world.isChunkLoaded(sign.x() >> 4, sign.z() >> 4)) continue;
-            if (!(world.getBlockAt(sign.x(), sign.y(), sign.z()).getState() instanceof Sign state)) continue;
             List<Component> lines = getLines(sign);
-            SignSide side = state.getSide(Side.FRONT);
-            boolean changed = false;
-            for (int i = 0; i < lines.size(); i++) {
-                if (!lines.get(i).equals(side.line(i))) {
-                    side.line(i, lines.get(i));
-                    changed = true;
-                }
-            }
-            // updating sends the sign to the players, so only on changes
-            if (changed) state.update();
+            // Folia: blocks may only be changed on the thread of their region
+            Scheduler.run(new Location(world, sign.x(), sign.y(), sign.z()), () -> update(world, sign, lines));
         }
+    }
+
+    private static void update(World world, JoinSign sign, List<Component> lines) {
+        if (!(world.getBlockAt(sign.x(), sign.y(), sign.z()).getState() instanceof Sign state)) return;
+        SignSide side = state.getSide(Side.FRONT);
+        boolean changed = false;
+        for (int i = 0; i < lines.size(); i++) {
+            if (!lines.get(i).equals(side.line(i))) {
+                side.line(i, lines.get(i));
+                changed = true;
+            }
+        }
+        // updating sends the sign to the players, so only on changes
+        if (changed) state.update();
     }
 
     /**

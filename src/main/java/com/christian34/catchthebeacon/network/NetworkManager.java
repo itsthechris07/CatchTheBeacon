@@ -1,5 +1,6 @@
 package com.christian34.catchthebeacon.network;
 
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.Debug;
 import com.christian34.catchthebeacon.game.Game;
@@ -70,7 +71,7 @@ public class NetworkManager implements Listener {
         this.plugin = plugin;
         Bukkit.getMessenger().registerOutgoingPluginChannel(plugin, CHANNEL);
         Bukkit.getPluginManager().registerEvents(this, plugin);
-        Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, this::pingAll, 20L, 40L);
+        Scheduler.asyncTimer(this::pingAll, 20L, 40L);
         ensureGame();
     }
 
@@ -153,7 +154,7 @@ public class NetworkManager implements Listener {
         Player player = e.getPlayer();
         if (!isGameServer() || player.hasPermission(BYPASS_PERMISSION)) return;
         // after the join is done, otherwise the teleport doesn't work (and vanish plugins have hidden him)
-        Bukkit.getScheduler().runTask(plugin, () -> joinGame(player));
+        Scheduler.next(player, () -> joinGame(player));
     }
 
     private void joinGame(Player player) {

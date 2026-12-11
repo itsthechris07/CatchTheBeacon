@@ -1,5 +1,7 @@
 package com.christian34.catchthebeacon.game.map;
 
+import com.christian34.catchthebeacon.utils.WorldUtils;
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.Debug;
 import com.christian34.catchthebeacon.files.FileManager;
@@ -115,15 +117,15 @@ public class MapTemplate {
         gamePlayer.getUserStorage().cleanPlayer();
         gamePlayer.getPlayer().setGameMode(GameMode.CREATIVE);
         gamePlayer.getPlayer().setAllowFlight(true);
-        gamePlayer.getPlayer().teleport(getSpawn());
+        Scheduler.teleport(gamePlayer.getPlayer(), getSpawn());
     }
 
     public void quit(GamePlayer gamePlayer) {
         gamePlayer.getUserStorage().restore();
         World playersWorld = gamePlayer.getPlayer().getLocation().getWorld();
         if (playersWorld == null) return;
-        if (playersWorld.getName().startsWith("ctb_")) {
-            gamePlayer.getPlayer().teleport(Bukkit.getWorlds().get(0).getSpawnLocation());
+        if (WorldUtils.isGameWorld(playersWorld)) {
+            Scheduler.teleport(gamePlayer.getPlayer(), Bukkit.getWorlds().getFirst().getSpawnLocation());
         }
     }
 

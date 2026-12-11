@@ -1,21 +1,18 @@
 package com.christian34.catchthebeacon.game;
 
-import com.christian34.catchthebeacon.CatchTheBeacon;
-import org.bukkit.Bukkit;
+import com.christian34.catchthebeacon.lib.Scheduler;
 
 import java.util.function.Consumer;
 import java.util.function.Function;
 
 public class Countdown {
-    private final CatchTheBeacon instance;
     private final int time;
-    private int taskID;
+    private Scheduler.Task task;
     private Consumer<Integer> onTickConsumer;
     private Function<Integer, Integer> onTickFunction;
     private int timeRemaining;
 
     public Countdown(int seconds) {
-        this.instance = CatchTheBeacon.getInstance();
         this.time = seconds;
         this.timeRemaining = seconds;
         this.onTickConsumer = null;
@@ -48,10 +45,12 @@ public class Countdown {
     }
 
     public void run() {
-        if (this.taskID == 0) {
+        if (this.task == null) {
             this.timeRemaining = time;
+        } else {
+            this.task.cancel();
         }
-        this.taskID = Bukkit.getScheduler().scheduleSyncRepeatingTask(instance, () -> {
+        this.task = Scheduler.globalTimer(() -> {
             this.timeRemaining--;
             if (onTickConsumer != null) {
                 onTickConsumer.accept(timeRemaining);
@@ -69,8 +68,8 @@ public class Countdown {
     }
 
     public void stop() {
-        Bukkit.getScheduler().cancelTask(this.taskID);
-        this.taskID = 0;
+        if (this.task != null) this.task.cancel();
+        this.task = null;
     }
 
 }

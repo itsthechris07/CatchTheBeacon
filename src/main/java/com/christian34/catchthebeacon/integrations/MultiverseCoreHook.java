@@ -1,5 +1,6 @@
 package com.christian34.catchthebeacon.integrations;
 
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.Debug;
 import org.bukkit.Bukkit;
@@ -41,7 +42,7 @@ class MultiverseCoreHook implements Listener {
     public void onImport(MVWorldImportedEvent e) {
         String name = e.getWorld().getName();
         if (!MultiverseSupport.isGameWorld(name)) return;
-        Bukkit.getScheduler().runTask(plugin, () -> MultiverseCoreApi.get().getWorldManager().getWorld(name)
+        Scheduler.global(() -> MultiverseCoreApi.get().getWorldManager().getWorld(name)
                 .peek(world -> remove(world, false)));
     }
 

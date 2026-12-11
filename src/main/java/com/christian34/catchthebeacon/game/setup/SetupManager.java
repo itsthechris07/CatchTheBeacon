@@ -1,5 +1,6 @@
 package com.christian34.catchthebeacon.game.setup;
 
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.game.map.Arena;
 import com.christian34.catchthebeacon.lib.lang.I;
@@ -141,7 +142,7 @@ public class SetupManager implements Listener {
         if (session != null && !session.isSetupWorld(e.getTo().getWorld())) {
             // left the setup worlds (e.g. /spawn) - end the setup like the emerald does, but only if the player is
             // still outside of them a tick later (not while switching between the lobby and the arena)
-            plugin.getServer().getScheduler().runTask(plugin, () -> {
+            Scheduler.next(e.getPlayer(), () -> {
                 if (sessions.get(e.getPlayer().getUniqueId()) == session && !session.isSetupWorld(e.getPlayer().getWorld())) {
                     stop(session);
                 }

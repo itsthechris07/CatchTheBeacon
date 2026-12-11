@@ -6,6 +6,8 @@ website: https://itsthechris07.github.io/CatchTheBeacon/
 main: com.christian34.catchthebeacon.CatchTheBeacon
 # the current version only: older ones make Paper rewrite the bytecode of the plugin for old api calls
 api-version: "26.2"
+# Folia: one round per server start (network.mode: game, see game/map/FoliaWorlds)
+folia-supported: true
 # commands are registered by cloud (commands/CommandManager)
 
 softdepend: [Vault, PlaceholderAPI, MiniPlaceholders, Parties, Spigot-Party-API-PAF, Citizens, FancyNpcs, floodgate, TAB, Essentials, Multiverse-Core, Multiverse-Inventories]

@@ -1,5 +1,6 @@
 package com.christian34.catchthebeacon.stats;
 
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.Debug;
 import com.christian34.catchthebeacon.database.Database;
@@ -98,7 +99,7 @@ public class AchievementManager implements Listener {
                 return achievements;
             });
             // only the first time (e.g. not again on another server of the network)
-            if (inserted > 0) Bukkit.getScheduler().runTask(plugin, () -> announce(player, achievement));
+            if (inserted > 0) Scheduler.next(player, () -> announce(player, achievement));
         });
     }
 

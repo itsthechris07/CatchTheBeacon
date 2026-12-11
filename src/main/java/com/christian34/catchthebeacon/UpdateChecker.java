@@ -1,5 +1,6 @@
 package com.christian34.catchthebeacon;
 
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.lib.lang.I;
 import com.christian34.catchthebeacon.lib.lang.LangText;
 import com.google.gson.JsonElement;
@@ -70,7 +71,7 @@ public class UpdateChecker implements Listener {
         Bukkit.getPluginManager().registerEvents(this, plugin);
         if (Telemetry.isOffline() || !plugin.getFileManager().getConfigFile().getBoolean("update-checker.enabled")) return;
         // the first check right away (async), then every 12 hours
-        Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, () -> check(), 0L, CHECK_INTERVAL_TICKS);
+        Scheduler.asyncTimer(() -> check(), 0L, CHECK_INTERVAL_TICKS);
     }
 
     /**
@@ -105,7 +106,7 @@ public class UpdateChecker implements Listener {
             if (newRelease || found.isOutdated()) Debug.warn(found.consoleText(currentVersion));
             if (newRelease && previous != null) {
                 // a release came out while the server is running: the admins online learn it now
-                Bukkit.getScheduler().runTask(plugin, () -> Bukkit.getOnlinePlayers().forEach(this::notify));
+                Bukkit.getOnlinePlayers().forEach(player -> Scheduler.next(player, () -> notify(player)));
             }
             return found;
         });
@@ -212,7 +213,7 @@ public class UpdateChecker implements Listener {
         Player player = e.getPlayer();
         if (update == null || !player.hasPermission("ctb.admin")) return;
         // after the join messages of the server and other plugins, so it doesn't get lost
-        Bukkit.getScheduler().runTaskLater(plugin, () -> notify(player), JOIN_DELAY_TICKS);
+        Scheduler.later(player, () -> notify(player), JOIN_DELAY_TICKS);
     }
 
     private record Release(String version, String url, @Nullable Instant published) {

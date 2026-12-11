@@ -179,7 +179,7 @@ public class Menu {
             if (button == null || !(e.getWhoClicked() instanceof Player player)) return;
             player.playSound(player, Sound.UI_BUTTON_CLICK, 0.5f, 1f);
             // the inventory mustn't be closed or changed during the click event
-            Bukkit.getScheduler().runTask(CatchTheBeacon.getInstance(), () -> {
+            Scheduler.next(player, () -> {
                 player.closeInventory();
                 button.action().accept(player);
             });

@@ -1,5 +1,6 @@
 package com.christian34.catchthebeacon.listeners;
 
+import com.christian34.catchthebeacon.utils.WorldUtils;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.game.Game;
 import com.christian34.catchthebeacon.game.Team;
@@ -35,7 +36,7 @@ public class LobbyInteractionListener implements Listener {
 
     @EventHandler
     public void interactionInLobby(PlayerInteractEvent e) {
-        if (!e.getPlayer().getWorld().getName().startsWith("ctb_")) {
+        if (!WorldUtils.isGameWorld(e.getPlayer().getWorld())) {
             return;
         }
         GamePlayer gamePlayer = instance.getUser(e.getPlayer());

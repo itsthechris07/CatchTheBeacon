@@ -48,7 +48,7 @@ dependencies {
     compileOnly("de.simonsator:spigot-party-api-for-party-and-friends:1.0.7-RELEASE") { isTransitive = false }
     compileOnly("de.simonsator:Party-and-Friends-MySQL-Edition-Spigot-API:1.6.2-RELEASE") { isTransitive = false }
     // optional: join NPCs (integrations/NpcSupport)
-    compileOnly("net.citizensnpcs:citizens-main:2.0.44-SNAPSHOT") { isTransitive = false }
+    compileOnly("net.citizensnpcs:citizens-main:2.0.45-SNAPSHOT") { isTransitive = false }
     compileOnly("de.oliver:FancyNpcs:2.11.0") { isTransitive = false }
     // optional: forms instead of chest menus for Bedrock players (integrations/BedrockForms)
     // not transitive: geyser-common contains an old Gson, which would hide the one of Paper
@@ -57,7 +57,7 @@ dependencies {
     // optional: placeholders for MiniMessage texts of other plugins (integrations/CtbMiniPlaceholders)
     compileOnly("io.github.miniplaceholders:miniplaceholders-api:3.2.0")
     // optional: TAB doesn't overwrite tab list, name tags and sidebar in games (integrations/TabSupport)
-    compileOnly("com.github.NEZNAMY:TAB-API:6.1.2") { isTransitive = false }
+    compileOnly("com.github.NEZNAMY:TAB-API:6.2.1") { isTransitive = false }
     // optional: god mode, vanish, /back, ... (integrations/EssentialsSupport)
     compileOnly("net.essentialsx:EssentialsX:2.21.2") { isTransitive = false }
     // optional: the worlds of games aren't managed by Multiverse (integrations/MultiverseSupport)
@@ -65,24 +65,24 @@ dependencies {
     compileOnly("org.mvplugins.multiverse.inventories:multiverse-inventories:5.3.6") { isTransitive = false }
     // optional: money for kills, beacons and wins (integrations/EconomySupport); VaultUnlocked (the Vault fork) contains
     // the legacy Vault api (net.milkbowl.vault) and its new one (net.milkbowl.vault2), like in EasyPrefix
-    compileOnly("net.milkbowl.vault:VaultUnlockedAPI:2.20") { isTransitive = false }
+    compileOnly("net.milkbowl.vault:VaultUnlockedAPI:2.21") { isTransitive = false }
 
     implementation("org.incendo:cloud-annotations:2.1.0")
     implementation("org.incendo:cloud-paper:2.0.1")
     implementation("org.incendo:cloud-minecraft-extras:2.0.1")
     // anonymous statistics (bstats.org) and error reports (sentry.io), see Telemetry
     implementation("org.bstats:bstats-bukkit:3.2.1")
-    implementation("io.sentry:sentry:8.67.0")
+    implementation("io.sentry:sentry:8.68.0")
 
     // tests run the plugin against a mocked Paper server
-    testImplementation("io.papermc.paper:paper-api:26.3.build.249-stable")
-    testImplementation("org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.130.1")
+    testImplementation("io.papermc.paper:paper-api:26.3.build.273-stable")
+    testImplementation("org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.134.1")
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testImplementation("org.jetbrains:annotations:26.1.0")
     testImplementation("me.clip:placeholderapi:2.12.3")
     testImplementation("io.github.miniplaceholders:miniplaceholders-api:3.2.0")
-    testImplementation("net.milkbowl.vault:VaultUnlockedAPI:2.20") { isTransitive = false }
+    testImplementation("net.milkbowl.vault:VaultUnlockedAPI:2.21") { isTransitive = false }
     // the database drivers Paper ships (stats)
     testRuntimeOnly("org.xerial:sqlite-jdbc:3.49.1.0")
     testRuntimeOnly("com.mysql:mysql-connector-j:9.2.0")
@@ -91,9 +91,11 @@ dependencies {
 
 tasks {
     processResources {
-        inputs.property("version", project.version)
+        // read at configuration time: the closure below runs at execution time
+        val version = project.version.toString()
+        inputs.property("version", version)
         filesMatching("plugin.yml") {
-            expand("version" to project.version)
+            expand("version" to version)
         }
     }
     compileJava {
@@ -201,6 +203,8 @@ tasks {
         archiveClassifier = ""
         // relocates the ServiceLoader files of cloud together with the classes
         mergeServiceFiles()
+        // the merged files must see the copies of every library (the default strategy keeps only the first one)
+        filesMatching("META-INF/services/**") { duplicatesStrategy = DuplicatesStrategy.INCLUDE }
         // the annotation processor of cloud-annotations is only needed at compile time
         exclude("META-INF/services/javax.annotation.processing.Processor", "META-INF/gradle/**", "META-INF/maven/**")
         // HotSwap replaces classes with unrelocated IDE-compiled ones, so local dev builds may skip relocation

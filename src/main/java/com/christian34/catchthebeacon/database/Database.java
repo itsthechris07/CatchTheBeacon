@@ -68,12 +68,13 @@ public class Database {
             this.password = null;
         }
         loadDriver();
+        // connects first: no thread is left behind if it fails
+        this.connection = connect();
         this.executor = Executors.newSingleThreadExecutor(runnable -> {
             Thread thread = new Thread(runnable, "CatchTheBeacon-Database");
             thread.setDaemon(true);
             return thread;
         });
-        this.connection = connect();
     }
 
     /**

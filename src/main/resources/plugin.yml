@@ -11,6 +11,13 @@ api-version: "26.2"
 softdepend: [Vault, PlaceholderAPI, MiniPlaceholders, Parties, Spigot-Party-API-PAF, Citizens, FancyNpcs, floodgate, TAB, Essentials, Multiverse-Core, Multiverse-Inventories]
 
 permissions:
+  # declared for permission plugins (e.g. LuckPerms lists them); undeclared ones would also default to op
+  ctb.admin:
+    description: set up arenas, manage games, join signs and NPCs, update notifications
+    default: op
+  ctb.vip:
+    description: start the game early and the VIP perks
+    default: op
   ctb.network.bypass:
     description: not put into the game when joining a game server (network.mode game), e.g. to set up the arena
     # not even for operators, who would otherwise never get into the game

@@ -94,7 +94,7 @@ All optional:
 
 ## Requirements
 
-- **Paper 26.2 or 26.3** (forks of Paper like Purpur work too, Spigot doesn't)
+- **Paper 26.2 or 26.3** (forks of Paper like Purpur work too, Folia with one round per server start, Spigot doesn't)
 - **Java 25**
 
 ## Commands

@@ -23,7 +23,7 @@ them alive. Known as **Cores** or **Destroy the Core**: like BedWars, but withou
 
 ## Requirements
 
-- **Paper 26.2 or 26.3**: only the current versions are supported (forks of Paper like Purpur work too)
+- **Paper 26.2 or 26.3**: only the current versions are supported (forks of Paper like Purpur work too, [Folia](folia.md) with one round per start)
 - **Java 25**
 
 ## Downloads

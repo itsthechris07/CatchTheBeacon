@@ -133,6 +133,9 @@ sql:
   password: 'password'
   # tables are called <prefix>_stats (the same database can be used for EasyPrefix)
   table-prefix: 'ctb'
+  # encrypt the connection (the database server must support SSL); turn it on if the database isn't in your own
+  # network, otherwise the password and the data go over the internet unencrypted
+  ssl: false
 # for servers behind a Velocity proxy (enable bungee-plugin-message-channel in velocity.toml, it is by default)
 network:
   # standalone: the games run on this server (no network)

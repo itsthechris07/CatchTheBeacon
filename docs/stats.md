@@ -30,6 +30,7 @@ sql:
   username: 'username'
   password: 'password'
   table-prefix: 'ctb'   # tables: ctb_stats, ctb_achievements
+  ssl: false            # true: encrypted connection
 ```
 
 The database must exist; the tables are created automatically. The keys are the same as in EasyPrefix, so both
@@ -92,6 +93,12 @@ name of the variable, not its value) and the value stays empty. Values without `
     ```
 
     Replace `%` with the address of the Minecraft server if you can.
+
+!!! warning "Database outside your own network"
+    Without `ssl: true` the password and the stats go unencrypted over the network. That's fine if the database runs
+    on the same machine or in your own network, not if it's somewhere on the internet (e.g. a hosted database). With
+    `ssl: true` the database server must support SSL (MySQL 8 and newer do by default), otherwise the connection fails
+    and the stats are disabled.
 
 !!! note "Older versions"
     A `stats.yml` of an older version of CatchTheBeacon is imported into the database once and renamed to

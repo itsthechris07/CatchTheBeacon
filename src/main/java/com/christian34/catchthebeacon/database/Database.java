@@ -25,9 +25,9 @@ import java.util.concurrent.TimeUnit;
  */
 public class Database {
     /**
-     * no SSL like EasyPrefix (MySQL 8 then needs allowPublicKeyRetrieval), don't block the server start for long
+     * don't block the server start for long
      */
-    private static final String MYSQL_PARAMETERS = "useSSL=false&allowPublicKeyRetrieval=true&connectTimeout=5000&socketTimeout=30000";
+    private static final String MYSQL_TIMEOUTS = "connectTimeout=5000&socketTimeout=30000";
     private final Type type;
     private final String url;
     private final String user;
@@ -59,7 +59,7 @@ public class Database {
         this.tablePrefix = tablePrefix(config.getString("sql.table-prefix"));
         if (type == Type.MYSQL) {
             this.url = "jdbc:mysql://" + config.getString("sql.host") + ":" + config.getInt("sql.port")
-                    + "/" + config.getString("sql.database") + "?" + MYSQL_PARAMETERS;
+                    + "/" + config.getString("sql.database") + "?" + mysqlParameters(config.getBoolean("sql.ssl"));
             this.user = config.getString("sql.username");
             this.password = config.getString("sql.password");
         } else {
@@ -86,6 +86,15 @@ public class Database {
         prefix = prefix.trim();
         if (!prefix.matches("\\w+")) throw new SQLException("invalid sql.table-prefix '" + prefix + "' (only letters, digits and _)");
         return prefix.endsWith("_") ? prefix : prefix + "_";
+    }
+
+    /**
+     * @param ssl sql.ssl: encrypted connection (the server needs SSL), otherwise none like EasyPrefix - MySQL 8 then
+     *            needs allowPublicKeyRetrieval to send the password (only safe in a trusted network)
+     * @return the parameters of the JDBC url
+     */
+    static String mysqlParameters(boolean ssl) {
+        return (ssl ? "sslMode=REQUIRED" : "sslMode=DISABLED&allowPublicKeyRetrieval=true") + "&" + MYSQL_TIMEOUTS;
     }
 
     private void loadDriver() {

@@ -23,4 +23,13 @@ class DatabaseTest {
         assertThrows(SQLException.class, () -> Database.tablePrefix("ctb; DROP TABLE users"));
     }
 
+    @Test
+    void ssl() {
+        String ssl = Database.mysqlParameters(true);
+        assertTrue(ssl.contains("sslMode=REQUIRED"), ssl);
+        // the public key is only needed (and only safe to fetch) without SSL
+        assertFalse(ssl.contains("allowPublicKeyRetrieval"), ssl);
+        assertTrue(Database.mysqlParameters(false).contains("sslMode=DISABLED&allowPublicKeyRetrieval=true"));
+    }
+
 }

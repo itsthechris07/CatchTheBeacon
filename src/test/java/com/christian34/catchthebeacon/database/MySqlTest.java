@@ -39,7 +39,7 @@ class MySqlTest extends PluginTestBase {
 
     private Connection connect() throws SQLException {
         return DriverManager.getConnection("jdbc:mysql://" + property("host") + ":" + property("port") + "/"
-                + property("database") + "?useSSL=false&allowPublicKeyRetrieval=true", property("username"), property("password"));
+                + property("database") + "?" + Database.mysqlParameters(false), property("username"), property("password"));
     }
 
     private StatsManager stats() {
@@ -99,6 +99,23 @@ class MySqlTest extends PluginTestBase {
                 assertEquals(1, result.getInt("wins"));
             }
         }
+    }
+
+    @Test
+    void sslEncryptsTheConnection() {
+        plugin.getFileManager().getConfigFile().set("sql.ssl", true);
+        plugin.getFileManager().getConfigFile().save();
+        restart();
+        assertTrue(stats().isEnabled(), "no SSL connection, see the log");
+        Database database = stats().getDatabase();
+        assertNotNull(database);
+        String cipher = database.query(connection -> {
+            try (PreparedStatement statement = connection.prepareStatement("SHOW SESSION STATUS LIKE 'Ssl_cipher'");
+                 ResultSet result = statement.executeQuery()) {
+                return result.next() ? result.getString(2) : "";
+            }
+        }).join();
+        assertFalse(cipher.isEmpty(), "the connection isn't encrypted");
     }
 
     @Test

@@ -1,23 +1,33 @@
 package com.christian34.catchthebeacon.game.map;
 
 import com.christian34.catchthebeacon.Debug;
+import com.christian34.catchthebeacon.files.FileJobs;
 import com.christian34.catchthebeacon.files.FileManager;
 import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.utils.WorldUtils;
 import com.google.common.base.Preconditions;
 import org.bukkit.Bukkit;
 import org.bukkit.GameRules;
+import org.bukkit.HeightMap;
+import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.WorldCreator;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Mob;
+import org.bukkit.generator.WorldInfo;
+import org.bukkit.util.BlockVector;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
+import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * A temporary copy of a map in plugins/CatchTheBeacon/maps, loaded as its own world.
@@ -25,6 +35,9 @@ import java.util.Set;
  * Since 26.1 Paper stores every world as a dimension of the main world ({@code world/dimensions/minecraft/<key>}),
  * a folder next to the main world is ignored (without level.dat) or moved there once (with level.dat). So the map
  * is copied directly into the dimension folder and loaded by its key.
+ * <p>
+ * The map is copied off the server thread ({@link #prepare()}, a big map takes seconds), only loading the copy happens
+ * on it.
  */
 public class GameWorld {
     public static final String PREFIX = "ctb_";
@@ -32,12 +45,26 @@ public class GameWorld {
      * files and folders of a (pre 26.1) world save that don't belong into a dimension folder
      */
     private static final Set<String> SKIPPED_FILES = Set.of("level.dat", "level.dat_old", "uid.dat", "session.lock",
-            "DIM-1", "DIM1", "dimensions", "playerdata", "players", "advancements", "stats", "datapacks");
+            "DIM-1", "DIM1", "dimensions", "playerdata", "players", "advancements", "stats", "datapacks",
+            MapTrimmer.MARKER);
+    /**
+     * a copy that takes longer is reported in the console (with the hint to trim the map)
+     */
+    static final long SLOW_COPY_MILLIS = 2000;
+    /**
+     * how long the last copy of every map took (ms) - the disk and virus scanners decide that, not the size alone
+     */
+    private static final Map<File, Long> COPY_MILLIS = new ConcurrentHashMap<>();
     private static File dimensionsFolder;
     private static final String METADATA_FILE = "data/paper/metadata.dat";
     private final File sourceFile;
     private final String worldName;
     private WeakReference<World> world;
+    /**
+     * the copy of the map that is made off the server thread, null: not started (or the copy has been deleted)
+     */
+    @Nullable
+    private CompletableFuture<Void> copy;
 
     public GameWorld(File sourceFile, String name) {
         this.sourceFile = sourceFile;
@@ -107,6 +134,72 @@ public class GameWorld {
         return new File(getDimensionsFolder(), worldName);
     }
 
+    /**
+     * @return the folder of the map this world is a copy of
+     */
+    public File getSourceFile() {
+        return sourceFile;
+    }
+
+    /**
+     * copies the map off the server thread, {@link #loadWorld()} waits for it (Folia: nothing to do, the copies are
+     * made when the server starts)
+     *
+     * @return completes when the copy has been made (exceptionally if it failed)
+     */
+    public CompletableFuture<Void> prepare() {
+        if (copy != null) return copy;
+        if (Scheduler.FOLIA || world != null) return CompletableFuture.completedFuture(null);
+        File to = getWorldFolder();
+        this.copy = FileJobs.run(() -> {
+            long started = System.currentTimeMillis();
+            FileManager.deleteDirectory(to);
+            if (!copyMap(getMapData(), to)) {
+                FileManager.deleteDirectory(to);
+                throw new IllegalStateException("Couldn't copy map " + sourceFile + " to " + to);
+            }
+            long millis = System.currentTimeMillis() - started;
+            COPY_MILLIS.put(sourceFile, millis);
+            if (millis >= SLOW_COPY_MILLIS) {
+                Debug.warn("Copying map '" + sourceFile.getName() + "' (" + MapTrimmer.size(sourceFile) / (1024 * 1024)
+                        + " MB) took " + millis / 100 / 10.0 + " s - /ctb map trim " + sourceFile.getName()
+                        + " can make it smaller");
+            }
+        }, to, sourceFile);
+        return copy;
+    }
+
+    /**
+     * @return how long the last copy of the map took (ms), null: it hasn't been copied since the server started
+     */
+    @Nullable
+    static Long getCopyMillis(File map) {
+        return COPY_MILLIS.get(map);
+    }
+
+    /**
+     * the map has changed (trimmed, edited): the time of its last copy doesn't say anything anymore
+     */
+    static void forgetCopyMillis(File map) {
+        COPY_MILLIS.remove(map);
+    }
+
+    /**
+     * deletes the copy that has been made (or is made right now) but isn't loaded
+     */
+    public void discardCopy() {
+        if (copy == null || world != null) return;
+        this.copy = null;
+        deleteLater(getWorldFolder());
+    }
+
+    private static void deleteLater(File folder) {
+        FileJobs.run(() -> FileManager.deleteDirectory(folder), folder);
+    }
+
+    /**
+     * loads the copy of the map - waits for it if it is made right now
+     */
     public void loadWorld() {
         if (getWorld() != null) return;
 
@@ -121,20 +214,68 @@ public class GameWorld {
             return;
         }
 
-        File worldFolder = getWorldFolder();
-        FileManager.deleteDirectory(worldFolder);
-        if (!copyMap(getMapData(), worldFolder)) {
-            throw new IllegalStateException("Couldn't copy map " + sourceFile + " to " + worldFolder);
+        try {
+            prepare().join();
+        } catch (CompletionException ex) {
+            // the next try makes a new copy
+            this.copy = null;
+            throw ex.getCause() instanceof RuntimeException cause ? cause : new IllegalStateException(ex.getCause());
         }
 
-        World world = new WorldCreator(NamespacedKey.minecraft(worldName)).createWorld();
+        World world = new WorldCreator(NamespacedKey.minecraft(worldName))
+                .generator(new MapGenerator(readSpawn(sourceFile), MapTrimmer.isVoid(sourceFile))).createWorld();
         if (world == null) {
-            FileManager.deleteDirectory(worldFolder);
+            discardCopy();
             throw new IllegalStateException("Couldn't load world " + worldName + " (see the log above)");
         }
 
         this.world = new WeakReference<>(world);
         setUp(world);
+    }
+
+    /**
+     * @return the height of a spawn that isn't known yet (the copy of a map without level.dat): no map has its spawn at
+     * the bottom of the world
+     */
+    static int unknownHeight(WorldInfo world) {
+        return world.getMinHeight();
+    }
+
+    /**
+     * the spawn of the world: without level.dat in the map its height is found now - only then its chunk is loaded
+     */
+    public static Location getSpawn(World world) {
+        Location spawn = world.getSpawnLocation();
+        if (spawn.getBlockY() > unknownHeight(world)) return spawn;
+        int y = world.getHighestBlockYAt(spawn.getBlockX(), spawn.getBlockZ(), HeightMap.MOTION_BLOCKING_NO_LEAVES);
+        // nothing there (a void map): the default of the server
+        y = y <= unknownHeight(world) ? 64 : y + 1;
+        world.setSpawnLocation(spawn.getBlockX(), y, spawn.getBlockZ());
+        return world.getSpawnLocation();
+    }
+
+    /**
+     * @return the spawn of the map from its level.dat (null if it has none)
+     */
+    @Nullable
+    static BlockVector readSpawn(File map) {
+        File file = new File(map, "level.dat");
+        if (!file.isFile()) return null;
+        try {
+            Map<String, Object> root = RegionFile.readNbt(file);
+            if (root == null || !(root.get("Data") instanceof Map<?, ?> data)) return null;
+            // since 1.21.9: spawn.pos, before SpawnX/Y/Z
+            if (data.get("spawn") instanceof Map<?, ?> spawn && spawn.get("pos") instanceof int[] pos && pos.length == 3) {
+                return new BlockVector(pos[0], pos[1], pos[2]);
+            }
+            if (data.get("SpawnX") instanceof Integer x && data.get("SpawnY") instanceof Integer y
+                    && data.get("SpawnZ") instanceof Integer z) {
+                return new BlockVector(x, y, z);
+            }
+        } catch (IOException | RuntimeException ex) {
+            Debug.info("Couldn't read the spawn of map " + map.getName() + ": " + ex);
+        }
+        return null;
     }
 
     private static void setUp(World world) {
@@ -181,7 +322,10 @@ public class GameWorld {
      */
     public void close(boolean save) throws Exception {
         World world = getWorld();
-        if (world == null) return;
+        if (world == null) {
+            discardCopy();
+            return;
+        }
 
         if (Scheduler.FOLIA) {
             // can't be unloaded: the copy is replaced at the next start of the server
@@ -197,12 +341,16 @@ public class GameWorld {
             throw new Exception("Couldn't unload world '" + worldName + "'!");
         }
         this.world = null;
+        this.copy = null;
         File worldFolder = getWorldFolder();
+        // no copy of the map is made while it is saved
+        if (save) FileJobs.await(sourceFile);
         if (save && !copyMap(worldFolder, getMapData())) {
             Debug.warn("Couldn't save world '" + worldName + "' to " + getMapData() + " - the copy is kept in " + worldFolder);
             return;
         }
-        FileManager.deleteDirectory(worldFolder);
+        // a big world takes a while to delete: the next copy under that name waits for it
+        deleteLater(worldFolder);
     }
 
     public World getWorld() {

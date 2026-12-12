@@ -3,9 +3,9 @@ package com.christian34.catchthebeacon.game;
 import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.Debug;
+import com.christian34.catchthebeacon.files.FileJobs;
 import com.christian34.catchthebeacon.game.map.Arena;
 import com.christian34.catchthebeacon.game.map.GameWorld;
-import com.christian34.catchthebeacon.game.map.LobbyMap;
 import com.christian34.catchthebeacon.game.states.GameState;
 import com.christian34.catchthebeacon.game.states.GameStateManager;
 import com.christian34.catchthebeacon.lib.InteractionItems;
@@ -23,6 +23,7 @@ import org.bukkit.potion.PotionEffect;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -30,6 +31,7 @@ import java.nio.file.StandardOpenOption;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
@@ -47,6 +49,7 @@ public class Game {
     private final GameStateManager gameStateManager;
     private final Set<GamePlayer> gamePlayers;
     private final GameWorld gameWorld;
+    private boolean waitingForCopy;
     private final Location lobbySpawn;
     private final String uniqueId;
     private final GameWorld lobbyWorld;
@@ -100,7 +103,10 @@ public class Game {
     public record DestroyedBeacon(UUID player, String playerName, Team playerTeam, Beacon beacon, long second) {
     }
 
-    protected Game(@NotNull Arena arena, String uniqueId) {
+    /**
+     * @param lobbyWorld the copy of the lobby (may be prepared in the background already, see {@link GameManager})
+     */
+    protected Game(@NotNull Arena arena, String uniqueId, GameWorld lobbyWorld) {
         this.instance = CatchTheBeacon.getInstance();
         this.arena = arena;
         this.uniqueId = uniqueId;
@@ -109,13 +115,12 @@ public class Game {
         this.gameStateManager = new GameStateManager(this);
         this.teamSpawns = new HashMap<>();
         this.gameWorld = new GameWorld(arena.getDirectory(), uniqueId);
-        LobbyMap lobby = arena.getLobbyMap();
-        this.lobbyWorld = new GameWorld(lobby.getDirectory(), uniqueId + "_lobby");
-        this.lobbyWorld.loadWorld();
-        this.lobbySpawn = lobby.getSpawnLocation();
+        this.lobbyWorld = lobbyWorld;
+        this.lobbySpawn = arena.getLobbyMap().getSpawnLocation();
         if (lobbySpawn == null) {
             throw new IllegalStateException("Arena '" + arena.getName() + "' has no lobby spawn");
         }
+        this.lobbyWorld.loadWorld();
         this.lobbySpawn.setWorld(lobbyWorld.getWorld());
 
         this.beacons = new HashMap<>();
@@ -131,6 +136,8 @@ public class Game {
             this.beacons.put(team, beaconSet);
         }
 
+        // until enough players are there the copy is ready (or almost)
+        this.gameWorld.prepare();
         log("A new game with arena '" + arena.getName() + "' has been created!");
     }
 
@@ -424,6 +431,9 @@ public class Game {
      * the round has started (IngameState)
      */
     public void startRound() {
+        // started before the map was copied: waits for it
+        loadGameWorld();
+        instance.getGameManager().prepareGame(arena);
         this.startTick = Bukkit.getCurrentTick();
         this.endTick = -1;
     }
@@ -560,7 +570,36 @@ public class Game {
         player.addPotionEffects(eventEffects);
     }
 
+    /**
+     * loads the world of the arena once its map has been copied in the background
+     */
     private void prepareGameWorld() {
+        CompletableFuture<Void> copy = this.gameWorld.prepare();
+        if (copy.isDone()) {
+            loadGameWorld();
+            return;
+        }
+        if (waitingForCopy) return;
+        this.waitingForCopy = true;
+        copy.whenComplete((done, failure) -> FileJobs.onServerThread(() -> {
+            this.waitingForCopy = false;
+            if (!stopping) loadGameWorld();
+        }));
+    }
+
+    /**
+     * the map has been changed (edited, trimmed): the copy is made again as long as it isn't loaded
+     */
+    void mapChanged(File map) {
+        GameState state = getGameState();
+        if (stopping || (state != GameState.PENDING && state != GameState.LOBBY)) return;
+        if (gameWorld.getWorld() != null || !gameWorld.getSourceFile().equals(map)) return;
+        gameWorld.discardCopy();
+        gameWorld.prepare();
+    }
+
+    private void loadGameWorld() {
+        if (this.gameWorld.getWorld() != null) return;
         log("preparing world");
         this.gameWorld.loadWorld();
         for (Team team : Team.getTeams()) {

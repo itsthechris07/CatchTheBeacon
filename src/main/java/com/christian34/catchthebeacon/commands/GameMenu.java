@@ -100,8 +100,9 @@ public final class GameMenu {
             player.sendMessage(I.prefixed(LangText.NO_PLAYABLE_ARENA));
             return;
         }
-        Game game = CommandArena.createGame(player, arena);
-        if (game != null) openGame(player, game);
+        CommandArena.createGame(player, arena, game -> {
+            if (player.isOnline()) openGame(player, game);
+        });
     }
 
     /**

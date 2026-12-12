@@ -5,7 +5,9 @@ import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.game.Beacon;
 import com.christian34.catchthebeacon.game.Team;
 import com.christian34.catchthebeacon.game.map.Arena;
+import com.christian34.catchthebeacon.game.map.GameMap;
 import com.christian34.catchthebeacon.game.map.MapInUseException;
+import com.christian34.catchthebeacon.game.map.MapHandler;
 import com.christian34.catchthebeacon.game.map.MapTemplate;
 import com.christian34.catchthebeacon.lib.lang.I;
 import com.christian34.catchthebeacon.lib.lang.LangText;
@@ -40,6 +42,10 @@ public class SetupSession {
     private boolean inLobby;
     private Scheduler.Task actionBarTask;
     private boolean busy;
+    /**
+     * the map of the other world is being copied
+     */
+    private boolean switching;
     private SetupItem lastItem;
     private int lastUseTick;
 
@@ -101,6 +107,40 @@ public class SetupSession {
     }
 
     /**
+     * @return the copy of the world the setup starts in, null if its map is being trimmed (the player has been told)
+     */
+    @Nullable
+    MapTemplate getFirstTemplate() {
+        SetupStep next = nextStep();
+        return getTemplate(next != null && next.isInLobby());
+    }
+
+    @Nullable
+    private MapTemplate getTemplate(boolean lobby) {
+        GameMap map = lobby ? arena.getLobbyMap() : arena;
+        MapHandler mapHandler = plugin.getMapHandler();
+        if (mapHandler.isTrimming(mapHandler.getMapFolder(map.getName()))) {
+            gamePlayer.sendMessage(LangText.MAP_TRIM_BUSY, map.getName());
+            return null;
+        }
+        return MapTemplate.get(map);
+    }
+
+    /**
+     * teleports the player to the other world once its map has been copied in the background
+     */
+    private void switchWorld(boolean lobby) {
+        MapTemplate template = getTemplate(lobby);
+        if (template == null) return;
+        this.switching = true;
+        template.whenCopied(gamePlayer, () -> {
+            this.switching = false;
+            // the player may have left the setup in the meantime
+            if (plugin.getSetupManager().getSession(getPlayer()) == this) enter(lobby);
+        });
+    }
+
+    /**
      * @param lobby true to teleport to the lobby world, false for the arena world
      * @return false if the world couldn't be loaded
      */
@@ -154,7 +194,7 @@ public class SetupSession {
         // a right-click on a block fires two interact events (use item on block + use item), and loading a world
         // handles waiting packets - so ignore the second one and anything while a world is loading
         int tick = Bukkit.getCurrentTick();
-        if (busy || (item == lastItem && tick == lastUseTick)) return;
+        if (busy || switching || (item == lastItem && tick == lastUseTick)) return;
         lastItem = item;
         lastUseTick = tick;
         busy = true;
@@ -170,11 +210,11 @@ public class SetupSession {
             case CHECKLIST -> sendChecklist();
             case SWITCH_WORLD -> {
                 if (inLobby) {
-                    enter(false);
+                    switchWorld(false);
                 } else if (!hasLobby()) {
                     sendSetLobbyHint();
                 } else {
-                    enter(true);
+                    switchWorld(true);
                 }
             }
             case SAVE -> plugin.getSetupManager().stop(this);

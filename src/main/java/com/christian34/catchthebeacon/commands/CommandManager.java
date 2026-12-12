@@ -110,6 +110,7 @@ public class CommandManager {
         AnnotationParser<CommandSender> annotationParser = new AnnotationParser<>(this.manager, CommandSender.class);
         annotationParser.parse(new CommandCatchTheBeacon(this));
         annotationParser.parse(new CommandArena());
+        annotationParser.parse(new CommandMap());
         annotationParser.parse(new CommandNpc());
         annotationParser.parse(new CommandGame());
     }

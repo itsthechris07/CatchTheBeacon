@@ -1,6 +1,7 @@
 package com.christian34.catchthebeacon;
 
 import com.christian34.catchthebeacon.commands.CommandManager;
+import com.christian34.catchthebeacon.files.FileJobs;
 import com.christian34.catchthebeacon.files.FileManager;
 import com.christian34.catchthebeacon.game.Game;
 import com.christian34.catchthebeacon.game.GameItems;
@@ -61,6 +62,7 @@ public class CatchTheBeacon extends JavaPlugin {
     private FileManager fileManager;
     private Set<GamePlayer> gamePlayers;
     private CommandManager commandManager;
+    private static final long FILE_JOBS_TIMEOUT_MILLIS = 5000;
     private MapHandler mapHandler;
     private EventListener eventListener;
     private TabListManager tabListManager;
@@ -295,6 +297,7 @@ public class CatchTheBeacon extends JavaPlugin {
                 game.stop();
             }
             gameManager.getGames().clear();
+            gameManager.discardAllPrepared();
         }
         if (statsManager != null) {
             statsManager.close();
@@ -303,6 +306,8 @@ public class CatchTheBeacon extends JavaPlugin {
         for (MapTemplate template : new ArrayList<>(MapTemplate.getTemplates())) {
             template.close();
         }
+        // the copies of the worlds are deleted in the background (what is left is deleted on the next start)
+        FileJobs.awaitAll(FILE_JOBS_TIMEOUT_MILLIS);
     }
 
     /**

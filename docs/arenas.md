@@ -128,3 +128,24 @@ arenas:
 - Leave some room around the beacons: Mining Fatigue reaches 6 blocks by default, the trap 5 blocks.
 - Use a void world. Players die at y 0 (`game.instant-death-height`).
 - Protect blocks that must not be broken with `game.unbreakable-blocks` (e.g. an enchanting table).
+
+## Big maps
+
+Every game plays on fresh copies of its arena and its lobby. They are made in the background: the arena while the
+players are waiting in the lobby, the lobby of the next round while the current round is still running. So the server
+doesn't stop for a big map, but a small one is still ready sooner and needs less disk space.
+
+`/ctb map list` shows the size of the maps. The console and `/ctb arena <arena> check` tell you if a map takes long to
+copy. `/ctb map trim <map>` shows what can be removed and `/ctb map trim <map> --confirm` removes it:
+
+- chunks with nothing but air (void maps)
+- chunks the server has only begun to generate
+
+The region files that change are saved to `plugins/CatchTheBeacon/backups/maps/` first. To undo it, stop the server,
+extract the zip into the folder of the map and delete its `ctb-map.yml`. That file marks a map whose empty chunks have
+been removed: the chunks that aren't in the map stay empty in the games, no terrain is generated next to it.
+
+!!! note "Replacing a map by hand"
+    The copies for a waiting game already exist. If you replace the files in `maps/` yourself, stop the game of the
+    arena first (`/ctb arena <arena> removegame`) and create it again afterwards. The `edit`/`save` commands and the
+    guided setup take care of that themselves.

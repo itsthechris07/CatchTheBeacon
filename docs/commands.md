@@ -61,6 +61,8 @@ See [Arenas and maps](arenas.md) for the whole setup.
 | `/ctb arena <arena> lobby setspawn` | sets the lobby spawn to your location |
 | `/ctb arena <arena> creategame [--force]` | starts a game with the arena, also after every restart (`--force`: only the lobby has to be set up) |
 | `/ctb arena <arena> removegame` | stops the games of the arena and creates none after a restart, so the arena can be changed |
+| `/ctb map list` | lists the maps in `maps/` with their size and the arenas that use them |
+| `/ctb map trim <map> [--confirm]` | shows how much smaller a map can be made, `--confirm` does it, see [Big maps](arenas.md#big-maps) |
 
 ## Games (`ctb.admin`)
 

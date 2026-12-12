@@ -34,6 +34,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 
 import static com.christian34.catchthebeacon.commands.CommandCatchTheBeacon.ADMIN;
 import static com.christian34.catchthebeacon.commands.CommandCatchTheBeacon.ROOT;
@@ -61,6 +63,16 @@ public class CommandArena {
 
     private static void send(CommandSender sender, LangText message, Object... arguments) {
         sender.sendMessage(I.prefixed(message, arguments));
+    }
+
+    /**
+     * @return true if the map is trimmed right now (the sender has been told): a copy for editing would overwrite it
+     */
+    private static boolean isTrimming(CommandSender sender, String map) {
+        MapHandler mapHandler = CatchTheBeacon.getInstance().getMapHandler();
+        if (!mapHandler.isTrimming(mapHandler.getMapFolder(map))) return false;
+        send(sender, LangText.MAP_TRIM_BUSY, map);
+        return true;
     }
 
     @Suggestions("importable-worlds")
@@ -132,6 +144,7 @@ public class CommandArena {
         sender.sendMessage(I.prefixed(I.i18n(LangText.ARENA_CREATED, arenaName)
                 .append(I.button(LangText.BUTTON_SET_LOBBY_WORLD,
                         ClickEvent.suggestCommand("/ctb arena " + arenaName + " lobby setworld ")))));
+        CommandMap.warnIfLarge(sender, arenaName);
     }
 
     @Command(ARENA + " list")
@@ -186,6 +199,8 @@ public class CommandArena {
             sender.sendMessage(I.prefixed(I.i18n(LangText.ARENA_READY, arena.getName())
                     .append(I.button(LangText.BUTTON_CREATE_GAME,
                             ClickEvent.runCommand("/ctb arena " + arena.getName() + " creategame")))));
+            CommandMap.warnIfLarge(sender, arena.getName());
+            CommandMap.warnIfLarge(sender, arena.getLobbyMap().getName());
             return;
         }
         send(sender, LangText.ARENA_MISSING, arena.getName());
@@ -203,8 +218,8 @@ public class CommandArena {
     @CommandDescription("command_arena_edit")
     public void editCmd(Player player, @Argument("arena") Arena arena) {
         GamePlayer sender = user(player);
-        MapTemplate.get(arena).join(sender);
-        sender.sendMessage(LangText.WORLD_READY, arena.getName());
+        if (isTrimming(player, arena.getName())) return;
+        MapTemplate.get(arena).join(sender, () -> sender.sendMessage(LangText.WORLD_READY, arena.getName()));
     }
 
     @Command(ONE_ARENA + " save")
@@ -281,6 +296,7 @@ public class CommandArena {
                     ClickEvent.runCommand("/ctb arena " + arena.getName() + " setup")));
         }
         sender.sendMessage(I.prefixed(message));
+        CommandMap.warnIfLarge(sender, mapName);
     }
 
     @Command(ONE_ARENA + " lobby edit")
@@ -292,8 +308,8 @@ public class CommandArena {
             sender.sendMessage(LangText.LOBBY_MISSING, arena.getName());
             return;
         }
-        MapTemplate.get(lobbyMap).join(sender);
-        sender.sendMessage(LangText.LOBBY_WORLD_READY, arena.getName());
+        if (isTrimming(player, lobbyMap.getName())) return;
+        MapTemplate.get(lobbyMap).join(sender, () -> sender.sendMessage(LangText.LOBBY_WORLD_READY, arena.getName()));
     }
 
     @Command(ONE_ARENA + " lobby save")
@@ -328,33 +344,33 @@ public class CommandArena {
             checkCmd(sender, arena);
             return;
         }
-        createGame(sender, arena);
+        createGame(sender, arena, game -> { });
     }
 
     /**
-     * creates a game with the arena (also from the {@link GameMenu}) - a playable arena gets a game after every
-     * restart, too
+     * creates a game with the arena (also from the {@link GameMenu}) once its lobby has been copied in the background -
+     * a playable arena gets a game after every restart, too
      *
-     * @return the new game, null if it couldn't be created
+     * @param created gets the new game (not called if it couldn't be created, the sender is told why)
      */
-    @Nullable
-    static Game createGame(CommandSender sender, Arena arena) {
-        Game game;
-        try {
-            game = CatchTheBeacon.getInstance().getGameManager().createGame(arena);
-        } catch (RuntimeException ex) {
-            send(sender, LangText.GAME_CREATE_FAILED, ex.getMessage());
-            Debug.warn("Couldn't create a game with arena '" + arena.getName() + "'", ex);
-            return null;
-        }
-        send(sender, LangText.GAME_CREATED, game.getUniqueId(), game.getArena().getName(),
-                game.getLobbyWorld().getWorldName());
-        // --force is only for testing
-        if (arena.isPlayable() && !arena.hasAutoGame()) {
-            arena.setAutoGame(true);
-            send(sender, LangText.AUTO_GAME_ENABLED, arena.getName());
-        }
-        return game;
+    static void createGame(CommandSender sender, Arena arena, Consumer<Game> created) {
+        CompletableFuture<Game> future = CatchTheBeacon.getInstance().getGameManager().createGameLater(arena);
+        if (!future.isDone()) send(sender, LangText.GAME_PREPARING, arena.getName());
+        future.whenComplete((game, failure) -> {
+            if (failure != null) {
+                send(sender, LangText.GAME_CREATE_FAILED, failure.getMessage());
+                Debug.warn("Couldn't create a game with arena '" + arena.getName() + "'", failure);
+                return;
+            }
+            send(sender, LangText.GAME_CREATED, game.getUniqueId(), game.getArena().getName(),
+                    game.getLobbyWorld().getWorldName());
+            // --force is only for testing
+            if (arena.isPlayable() && !arena.hasAutoGame()) {
+                arena.setAutoGame(true);
+                send(sender, LangText.AUTO_GAME_ENABLED, arena.getName());
+            }
+            created.accept(game);
+        });
     }
 
     @Command(ONE_ARENA + " removegame")

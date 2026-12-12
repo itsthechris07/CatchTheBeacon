@@ -1,6 +1,7 @@
 package com.christian34.catchthebeacon;
 
 import com.christian34.catchthebeacon.commands.CommandManager;
+import com.christian34.catchthebeacon.files.FileJobs;
 import com.christian34.catchthebeacon.game.map.GameWorld;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
@@ -46,6 +47,8 @@ public abstract class PluginTestBase {
         this.server = MockBukkit.mock();
         this.server.addSimpleWorld("world");
         GameWorld.setDimensionsFolder(new File(worldsFolder, "dimensions/minecraft"));
+        // maps are copied right away
+        FileJobs.setExecutor(Runnable::run);
         this.plugin = MockBukkit.load(CatchTheBeacon.class);
         this.commands = new TestCommandManager();
         this.plugin.setCommandManager(new CommandManager(commands));
@@ -53,6 +56,8 @@ public abstract class PluginTestBase {
 
     @AfterEach
     void tearDownServer() {
+        // jobs held back by the test
+        FileJobs.setExecutor(Runnable::run);
         MockBukkit.unmock();
     }
 

@@ -4,6 +4,7 @@ import com.christian34.catchthebeacon.utils.WorldUtils;
 import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.Debug;
+import com.christian34.catchthebeacon.files.FileJobs;
 import com.christian34.catchthebeacon.files.FileManager;
 import com.christian34.catchthebeacon.lib.lang.LangText;
 import com.christian34.catchthebeacon.user.GamePlayer;
@@ -17,6 +18,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.File;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
 
 public class MapTemplate {
@@ -24,6 +26,11 @@ public class MapTemplate {
     private final GameMap map;
     private final GameWorld gameWorld;
     private boolean loading;
+    /**
+     * the number of players waiting for the copy of the map
+     */
+    private int waiting;
+    private boolean copied;
 
     private MapTemplate(GameMap map) {
         this.map = map;
@@ -55,6 +62,53 @@ public class MapTemplate {
             }
         }
         return false;
+    }
+
+    /**
+     * @return true if a copy of the map is edited right now (or made for it): saving it would overwrite the map
+     */
+    static boolean isEdited(File mapFolder) {
+        return templates.stream().anyMatch(template -> template.getSourceFile().equals(mapFolder));
+    }
+
+    public File getSourceFile() {
+        return gameWorld.getSourceFile();
+    }
+
+    /**
+     * @return true if the world can be loaded without waiting for the copy of the map
+     */
+    public boolean isCopied() {
+        return copied || gameWorld.getWorld() != null;
+    }
+
+    /**
+     * copies the map in the background (a big one takes seconds), then runs the action on the server thread - right
+     * away if there is nothing to copy, not at all if the player has left the server or is in a game then
+     */
+    public void whenCopied(GamePlayer gamePlayer, Runnable action) {
+        if (isCopied()) {
+            action.run();
+            return;
+        }
+        waiting++;
+        CompletableFuture<Void> copy = gameWorld.prepare();
+        if (!copy.isDone()) gamePlayer.sendMessage(LangText.WORLD_LOADING);
+        copy.whenComplete((done, failure) -> FileJobs.onServerThread(() -> {
+            waiting--;
+            // a failed copy is reported when the world is loaded
+            copied = true;
+            try {
+                if (!gamePlayer.getPlayer().isOnline()) return;
+                if (gamePlayer.getGame() != null) {
+                    gamePlayer.sendMessage(LangText.SETUP_LEAVE_GAME);
+                    return;
+                }
+                action.run();
+            } finally {
+                if (waiting == 0 && getWorld() == null) close();
+            }
+        }));
     }
 
     public World getWorld() {
@@ -101,11 +155,22 @@ public class MapTemplate {
             spawn.setWorld(world);
             return spawn;
         }
-        return world.getSpawnLocation();
+        return GameWorld.getSpawn(world);
     }
 
-    public void join(GamePlayer gamePlayer) {
-        gamePlayer.sendMessage(LangText.WORLD_LOADING);
+    /**
+     * teleports the player into the editable copy of the map (once it has been copied)
+     *
+     * @param joined runs when the player is there
+     */
+    public void join(GamePlayer gamePlayer, Runnable joined) {
+        whenCopied(gamePlayer, () -> {
+            join(gamePlayer);
+            joined.run();
+        });
+    }
+
+    private void join(GamePlayer gamePlayer) {
         try {
             load();
         } catch (RuntimeException ex) {
@@ -129,7 +194,15 @@ public class MapTemplate {
         }
     }
 
+    /**
+     * saves the world to the map and unloads it (nothing is saved if it isn't loaded yet)
+     */
     public void close() {
+        if (getWorld() == null) {
+            gameWorld.discardCopy();
+            templates.remove(this);
+            return;
+        }
         for (GamePlayer gamePlayer : getPlayers()) {
             quit(gamePlayer);
         }
@@ -139,6 +212,7 @@ public class MapTemplate {
             Debug.warn("Couldn't close the template world", exception);
         }
         MapTemplate.getTemplates().remove(this);
+        CatchTheBeacon.getInstance().getMapHandler().mapChanged(getSourceFile());
     }
 
     public Set<GamePlayer> getPlayers() {

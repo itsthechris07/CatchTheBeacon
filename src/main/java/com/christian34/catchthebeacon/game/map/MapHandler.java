@@ -14,16 +14,31 @@ import org.jetbrains.annotations.Nullable;
 import java.io.File;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 
 public class MapHandler {
+    private static final long SIZE_CACHE_MILLIS = 60_000;
+    /**
+     * a map that hasn't been copied yet: bigger ones take about a second or more (a slow disk, a virus scanner)
+     */
+    private static final long LARGE_MAP_MB = 50;
     private final ArenasFile arenasFile;
     private final Set<Arena> arenas;
     private final CatchTheBeacon instance;
     private final File mapDirectory;
+    /**
+     * the sizes of the maps (bytes) with the time they were measured: walking through a big map takes a moment
+     */
+    private final Map<File, long[]> sizes = new HashMap<>();
+    /**
+     * the maps that are checked or trimmed right now
+     */
+    private final Set<File> trimming = new HashSet<>();
 
     public MapHandler(CatchTheBeacon instance) {
         this.arenasFile = instance.getFileManager().getArenasFile();
@@ -122,6 +137,62 @@ public class MapHandler {
         File[] folders = mapDirectory.listFiles(File::isDirectory);
         if (folders == null) return List.of();
         return Arrays.stream(folders).map(File::getName).sorted().toList();
+    }
+
+    public File getMapFolder(String name) {
+        return new File(mapDirectory, name);
+    }
+
+    /**
+     * the map has been changed (edited, trimmed): the copies made of it in advance are made again
+     */
+    public void mapChanged(File map) {
+        sizes.remove(map);
+        GameWorld.forgetCopyMillis(map);
+        instance.getGameManager().mapChanged(map);
+    }
+
+    /**
+     * @return the size of the map (bytes, measured at most once a minute)
+     */
+    public long getMapSize(File map) {
+        long[] cached = sizes.get(map);
+        long now = System.currentTimeMillis();
+        if (cached != null && now - cached[1] < SIZE_CACHE_MILLIS) return cached[0];
+        long size = MapTrimmer.size(map);
+        sizes.put(map, new long[]{size, now});
+        return size;
+    }
+
+    /**
+     * @return the size of the map in MB if copying it takes long (every game copies it), else -1 - measured by its
+     * last copy, a map that hasn't been copied yet by its size
+     */
+    public long getLargeMapSize(File map) {
+        if (!map.isDirectory()) return -1;
+        long megabytes = getMapSize(map) / (1024 * 1024);
+        Long millis = GameWorld.getCopyMillis(map);
+        boolean slow = millis != null ? millis >= GameWorld.SLOW_COPY_MILLIS : megabytes > LARGE_MAP_MB;
+        return slow ? Math.max(1, megabytes) : -1;
+    }
+
+    /**
+     * @return true if a copy of the map is edited: it would be saved over the map
+     */
+    public boolean isEdited(File map) {
+        return MapTemplate.isEdited(map);
+    }
+
+    public boolean isTrimming(File map) {
+        return trimming.contains(map);
+    }
+
+    public void setTrimming(File map, boolean running) {
+        if (running) {
+            trimming.add(map);
+        } else {
+            trimming.remove(map);
+        }
     }
 
     /**

@@ -2,10 +2,12 @@ package com.christian34.catchthebeacon.game;
 
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.Debug;
+import com.christian34.catchthebeacon.files.FileJobs;
 import com.christian34.catchthebeacon.files.FileManager;
 import com.christian34.catchthebeacon.game.map.Arena;
 import com.christian34.catchthebeacon.game.map.GameWorld;
 import com.christian34.catchthebeacon.integrations.VanishSupport;
+import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.lib.lang.I;
 import com.christian34.catchthebeacon.lib.lang.LangText;
 import com.christian34.catchthebeacon.user.GamePlayer;
@@ -20,10 +22,13 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import static com.christian34.catchthebeacon.lib.lang.I.i18n;
 
@@ -31,6 +36,13 @@ import static com.christian34.catchthebeacon.lib.lang.I.i18n;
 public class GameManager {
     private final CatchTheBeacon plugin;
     private final Set<Game> games;
+    /**
+     * the next game of an arena (by its name): its lobby is copied in the background before the game is created
+     */
+    private final Map<String, PreparedGame> prepared = new HashMap<>();
+
+    private record PreparedGame(String id, GameWorld lobby) {
+    }
 
     public GameManager(CatchTheBeacon plugin) {
         this.plugin = plugin;
@@ -59,6 +71,10 @@ public class GameManager {
      */
     public void createAutoGames() {
         if (plugin.getNetworkManager().isLobby()) return;
+        // the lobbies of all arenas are copied at the same time
+        for (Arena arena : plugin.getMapHandler().getGameMaps()) {
+            if (arena.hasAutoGame() && getGames(arena).isEmpty() && arena.isPlayable()) prepareGame(arena);
+        }
         for (Arena arena : plugin.getMapHandler().getGameMaps()) {
             if (!arena.hasAutoGame() || !getGames(arena).isEmpty()) continue;
             if (!arena.isPlayable()) {
@@ -85,6 +101,7 @@ public class GameManager {
             game.stop();
             games.remove(game);
         }
+        discardPrepared(arena);
         return arenaGames.size();
     }
 
@@ -101,6 +118,7 @@ public class GameManager {
         game.getSpectators().forEach(spectator -> players.add(spectator.getPlayer()));
         game.stop();
         games.remove(game);
+        if (!nextRound && getGames(game.getArena()).isEmpty()) discardPrepared(game.getArena());
         if (plugin.getNetworkManager().isGameServer()) {
             players.forEach(player -> plugin.getNetworkManager().sendToLobby(player));
         }
@@ -131,13 +149,89 @@ public class GameManager {
     }
 
     /**
+     * creates the game right away: waits for the copy of the lobby if it hasn't been made in advance
+     *
      * @param arena defines the game world
      * @return new game instance
      */
     public Game createGame(@NotNull Arena arena) {
-        Game game = new Game(arena, generateUniqueId());
-        games.add(game);
-        return game;
+        PreparedGame next = prepared.remove(arena.getName());
+        if (next == null || !next.lobby().getSourceFile().equals(arena.getLobbyMap().getDirectory())) {
+            if (next != null) next.lobby().discardCopy();
+            next = newGame(arena);
+        }
+        try {
+            Game game = new Game(arena, next.id(), next.lobby());
+            games.add(game);
+            return game;
+        } catch (RuntimeException ex) {
+            next.lobby().discardCopy();
+            throw ex;
+        }
+    }
+
+    private PreparedGame newGame(Arena arena) {
+        String id = generateUniqueId();
+        return new PreparedGame(id, new GameWorld(arena.getLobbyMap().getDirectory(), id + "_lobby"));
+    }
+
+    /**
+     * copies the lobby for the next game of the arena in the background (e.g. while a round is running)
+     *
+     * @return completes when the game can be created without waiting (exceptionally if the copy failed)
+     */
+    CompletableFuture<Void> prepareGame(Arena arena) {
+        if (Scheduler.FOLIA) return CompletableFuture.completedFuture(null);
+        try {
+            return prepared.computeIfAbsent(arena.getName(), name -> newGame(arena)).lobby().prepare();
+        } catch (IllegalArgumentException ex) {
+            // the map of the lobby is gone
+            return CompletableFuture.failedFuture(ex);
+        }
+    }
+
+    /**
+     * creates the game once its lobby has been copied in the background (right away if it is ready)
+     *
+     * @return completes on the server thread, exceptionally if the game couldn't be created
+     */
+    public CompletableFuture<Game> createGameLater(@NotNull Arena arena) {
+        CompletableFuture<Game> result = new CompletableFuture<>();
+        prepareGame(arena).whenComplete((done, failure) -> FileJobs.onServerThread(() -> {
+            try {
+                result.complete(createGame(arena));
+            } catch (RuntimeException ex) {
+                result.completeExceptionally(ex);
+            }
+        }));
+        return result;
+    }
+
+    private void discardPrepared(Arena arena) {
+        PreparedGame next = prepared.remove(arena.getName());
+        if (next != null) next.lobby().discardCopy();
+    }
+
+    /**
+     * deletes the copies made for the next games (the plugin is disabled)
+     */
+    public void discardAllPrepared() {
+        prepared.values().forEach(next -> next.lobby().discardCopy());
+        prepared.clear();
+    }
+
+    /**
+     * a map has been changed (edited, trimmed): copies of it that aren't used yet are made again
+     */
+    public void mapChanged(File map) {
+        for (PreparedGame next : prepared.values()) {
+            if (!next.lobby().getSourceFile().equals(map)) continue;
+            next.lobby().discardCopy();
+            next.lobby().prepare();
+        }
+        for (Game game : new ArrayList<>(games)) {
+            game.mapChanged(map);
+        }
     }
 
     public Set<Game> getGames() {

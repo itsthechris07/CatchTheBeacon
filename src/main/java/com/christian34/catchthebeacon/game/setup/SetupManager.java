@@ -3,6 +3,7 @@ package com.christian34.catchthebeacon.game.setup;
 import com.christian34.catchthebeacon.lib.Scheduler;
 import com.christian34.catchthebeacon.CatchTheBeacon;
 import com.christian34.catchthebeacon.game.map.Arena;
+import com.christian34.catchthebeacon.game.map.MapTemplate;
 import com.christian34.catchthebeacon.lib.lang.I;
 import com.christian34.catchthebeacon.lib.lang.LangText;
 import com.christian34.catchthebeacon.user.GamePlayer;
@@ -71,6 +72,13 @@ public class SetupManager implements Listener {
             }
         }
         SetupSession session = new SetupSession(plugin, gamePlayer, arena);
+        MapTemplate template = session.getFirstTemplate();
+        if (template == null) return;
+        if (!template.isCopied()) {
+            // copied in the background, then everything is checked again
+            template.whenCopied(gamePlayer, () -> start(gamePlayer, arena));
+            return;
+        }
         sessions.put(player.getUniqueId(), session);
         if (!session.start()) {
             sessions.remove(player.getUniqueId());

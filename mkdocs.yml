@@ -30,6 +30,8 @@ theme:
     - navigation.top
     - search.highlight
     - content.code.copy
+    # "Copy page" button: copies the Markdown version of the page (llmstxt)
+    - content.action.copy
     - content.action.edit
 
 nav:
@@ -50,6 +52,39 @@ nav:
   - Supported plugins: integrations.md
   - FAQ and troubleshooting: faq.md
   - Privacy: privacy.md
+
+plugins:
+  - search
+  # For AI assistants (built into Zensical): /llms.txt (index, https://llmstxt.org), /llms-full.txt (all pages in one
+  # file) and a Markdown version of every page next to its HTML
+  - llmstxt:
+      full_output: llms-full.txt
+      markdown_description: >-
+        CatchTheBeacon is a Cores minigame plugin for Paper/Folia 26.2+ (Java 25): team Red vs Blue, each team defends
+        two beacons (cores) and wins by mining both beacons of the other team. All commands are under /ctb. Every
+        option that exists is in config.yml and teams.yml (see Configuration) - never invent options, unknown keys
+        are ignored without an error. Texts are MiniMessage in messages.yml/messages_<language>.yml.
+      sections:
+        Overview:
+          - index.md: what the plugin does, features, requirements
+          - getting-started.md: install the plugin, set up the first arena and start a round
+          - gameplay.md: how a round works - teams, beacons, mining fatigue, kit, resources, variants
+        Setting up arenas:
+          - arenas.md: arenas and maps, the guided setup, map presets
+          - signs-and-npcs.md: join signs and join NPCs (Citizens, FancyNpcs)
+        Reference:
+          - commands.md: every command under /ctb and its permission
+          - configuration.md: config.yml (complete default file)
+          - customization.md: teams, kit, messages and languages
+          - placeholders.md: PlaceholderAPI and MiniPlaceholders
+        Features:
+          - stats.md: statistics, achievements, rewards, MySQL
+          - network.md: one game per server behind Velocity
+          - folia.md: running on Folia
+          - integrations.md: supported plugins (Vault, parties, NPCs, Floodgate, TAB, EssentialsX, Multiverse)
+        Optional:
+          - faq.md: FAQ and troubleshooting
+          - privacy.md: what bStats and Sentry send
 
 markdown_extensions:
   - admonition

@@ -23,7 +23,7 @@ once per server start, at most 25 per start.
 **Disable:** set `sentry.enabled: false` in `plugins/CatchTheBeacon/config.yml`.
 
 ## Update checker (GitHub)
-At the start and every 12 hours, CatchTheBeacon requests the list of its releases from the GitHub API
+At the start and every 6 hours, CatchTheBeacon requests the list of its releases from the GitHub API
 (`api.github.com`, GitHub, Inc., USA) to tell admins about new versions. Nothing about the server or its players is
 sent; like every web request, GitHub sees the IP address of the server and the installed version of CatchTheBeacon
 (user agent), see [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).

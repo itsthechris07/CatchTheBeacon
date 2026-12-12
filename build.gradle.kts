@@ -101,11 +101,11 @@ tasks {
     compileJava {
         options.encoding = Charsets.UTF_8.name()
         options.release = 25
-        options.compilerArgs.addAll(listOf("-Xlint:deprecation", "-Xlint:removal"))
+        options.compilerArgs.addAll(listOf("-Xlint:deprecation", "-Xlint:removal", "-Xlint:unchecked"))
     }
     compileTestJava {
         options.encoding = Charsets.UTF_8.name()
-        options.compilerArgs.addAll(listOf("-Xlint:deprecation", "-Xlint:removal"))
+        options.compilerArgs.addAll(listOf("-Xlint:deprecation", "-Xlint:removal", "-Xlint:unchecked"))
     }
 
     build {

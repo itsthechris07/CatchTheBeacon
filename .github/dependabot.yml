@@ -26,7 +26,3 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    ignore:
-      # v6 moves the caching into a proprietary component with its own terms of use: decide before upgrading
-      - dependency-name: "gradle/actions"
-        update-types: [ "version-update:semver-major" ]

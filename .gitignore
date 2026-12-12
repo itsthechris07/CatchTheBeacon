@@ -1,5 +1,4 @@
 /.idea/
-/.github/
 *.iml
 /src/snippets/
 # local settings (serverPluginsDir, relocateLibraries)
